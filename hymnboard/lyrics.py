@@ -166,6 +166,14 @@ def write_ass(
         if [name for name, *_ in fitted] == ["Verse", "Refrain"]:
             common = min(fs for _, fs, _ in fitted)
             fitted = [(name, common, lines) for name, _, lines in fitted]
+        # A title and its attribution must fit together, even after both have wrapped.
+        if fitted[0][0] in ("Title", "Subtitle"):
+            total = sum(len(lines) * fs * LINE_HEIGHT for _, fs, lines in fitted)
+            total += sum(gap * fs * LINE_HEIGHT for _, fs, _ in fitted[:-1])
+            widest = max(measure(line, fs, font_of(name)) for name, fs, lines in fitted for line in lines)
+            scale = min(height / max(1, total), width / max(1, widest))
+            if scale < 1:
+                fitted = [(name, max(1, int(fs * scale)), lines) for name, fs, lines in fitted]
         rows, y, pitch = [], 0.0, 0.0
         for i, (name, fs, lines) in enumerate(fitted):
             if i:

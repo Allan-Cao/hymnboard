@@ -18,7 +18,7 @@ from hymnboard.lyrics import (
 )
 from hymnboard.themes import LINE_HEIGHT, ass_scale, font_path, load_theme, theme_names
 
-META = {"title": "Hark! The Herald Angels Sing", "subtitle": "Mendelssohn"}
+META = {"title": "A Hymn", "subtitle": "Mendelssohn"}
 REGULAR = font_path(load_theme("hymnal"))
 EVENT = re.compile(r"^Dialogue: (\d),([\d:.]+),([\d:.]+),(\w+),,0,0,0,,\{([^}]*)\}(.*)$", flags=re.M)
 
@@ -300,3 +300,29 @@ def test_explicit_refrain_labels(tmp_path):
     tags = [("VERSE 1", False), ("REFRAIN", True), ("VERSE 2", False)]  # "Chorus" isn't repeated: marked
     assert [style for _, _, style, _ in events(tmp_path, verses, labels=tags)[2:]] == ["Verse", "Refrain", "Verse"]
     assert [style for _, _, style, _ in events(tmp_path, verses)[2:]] == ["Verse", "Verse", "Verse"]
+
+
+@pytest.mark.parametrize("size", [(1920, 1080), (1080, 1920)])
+def test_long_title_and_subtitle_fit_together(tmp_path, size):
+    meta = {
+        "title": "A Very Long Hymn Title That Wraps Across Several Lines For A Thumbnail",
+        "subtitle": "A long subtitle giving the author and the composer of this music",
+    }
+    path = tmp_path / "title.ass"
+    theme = load_theme("hymnal")
+    write_ass(path, meta, [], 100, size, theme, style="shadow")
+    entries = [
+        (style, tags, body)
+        for _, _, _, style, tags, body in EVENT.findall(path.read_text())
+        if style in ("Title", "Subtitle")
+    ]
+    assert " ".join(body for style, _, body in entries if style == "Title") == meta["title"]
+    assert " ".join(body for style, _, body in entries if style == "Subtitle") == meta["subtitle"]
+    positions = [
+        (style, int(re.search(r"\\pos\(\d+,(\d+)\)", tags).group(1)), float(re.search(r"\\fs([\d.]+)", tags).group(1)))
+        for style, tags, _ in entries
+    ]
+    assert max(y + fs / 2 for style, y, fs in positions if style == "Title") < min(
+        y - fs / 2 for style, y, fs in positions if style == "Subtitle"
+    )
+    assert all(y - fs / 2 > 0 and y + fs / 2 < size[1] for _, y, fs in positions)

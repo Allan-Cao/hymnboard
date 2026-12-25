@@ -18,7 +18,7 @@ from hymnboard.video import BLUR, DIM
 THEMES = Path(__file__).resolve().parents[1] / "themes"  # themes/<name>/theme.toml, fonts/, background.jpg (optional)
 DEFAULT = "hymnal"
 LINE_HEIGHT = 1.45  # line pitch, in font sizes (em)
-TITLE = 1.7  # title size, in lyrics sizes
+TITLE = 2.5  # title size, in lyrics sizes
 SUBTITLE = 0.8  # subtitle size, in lyrics sizes
 LABEL = 26  # corner label size at 1080p (short side), px
 TRACKING = 0.12  # extra space between the label's capitals, in label sizes

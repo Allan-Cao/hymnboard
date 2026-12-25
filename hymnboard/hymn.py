@@ -17,7 +17,7 @@ from PIL import Image, ImageColor, ImageDraw, ImageFilter, ImageOps
 
 from hymnboard import sync
 from hymnboard.constants import FADE, FPS, MIN_CROP, SIZE, STYLES, H, W
-from hymnboard.lyrics import write_ass
+from hymnboard.lyrics import wrap, write_ass
 from hymnboard.themes import (
     DEFAULT,
     LABEL,
@@ -131,10 +131,18 @@ def intro_slide(meta, theme, photo=None):
         (meta.get("subtitle", ""), True, theme.size * SUBTITLE, theme.lyrics),
     ]:
         if text.strip():
-            groups.append(([text], italic, fitted([([text], italic)], theme, round(size)), colour))
+            # Keep a large title legible at thumbnail size by wrapping before shrinking.
+            lines = wrap(text, round(size * 0.8), TEXT_AREA[0], font_path(theme, italic))
+            groups.append((lines, italic, fitted([(lines, italic)], theme, round(size)), colour))
     if groups:
+        gap = theme.size * 0.5
+        total = sum(len(lines) * size * LINE_HEIGHT for lines, _, size, _ in groups) + gap * (len(groups) - 1)
+        if total > TEXT_AREA[1]:
+            scale = TEXT_AREA[1] / total
+            groups = [(lines, italic, max(1, int(size * scale)), colour) for lines, italic, size, colour in groups]
+            gap *= scale
         band = (*ImageColor.getrgb(theme.background), 217) if photo else None
-        draw_block(img, theme, groups, theme.size * 0.5, band)
+        draw_block(img, theme, groups, gap, band)
     return img
 
 

@@ -45,7 +45,7 @@ repo root. One command, `hymnboard` = `python -m hymnboard` (`__main__.py`): no 
   `theme_names()` lists the folders, `DEFAULT` is hymnal. `Theme` = folder, family (read from the font: name ID 1, what
   libass matches), the required `LOOK` keys (four colours, lyrics size at 1080p), `video` (`Video`: its field defaults
   are the defaults) and `youtube` (`Wording` per `YOUTUBE` key). A new key goes in `KEYS` and in docs/themes.md.
-  Also size ratios (title 1.7x, subtitle 0.8x, line pitch 1.45 em, label 26 px), `labels()` (per slide: `VERSE n` /
+  Also size ratios (title 2.5x, subtitle 0.8x, line pitch 1.45 em, label 26 px), `labels()` (per slide: `VERSE n` /
   `REFRAIN` / None; refrains are the `refrain`-marked slides if any marker says so, else slides whose text occurs more
   than once; verse numbers skip refrains) and `pages()` (a refrain right after a verse joins its page, one line below,
   keeping the verse's label, if the renderer's `fits` allows; else it is its own page). PIL loads fonts by path
