@@ -2,7 +2,8 @@
 
 Turns organ recordings (recorder WAV) into YouTube videos: a slideshow, or, when the hymn folder also has a
 phone/camera clip, the clip blurred and darkened for privacy, synced to the WAV, framed to landscape 16:9 and
-portrait 9:16, with the lyrics burnt in. User-facing docs: README.md.
+portrait 9:16, with the lyrics burnt in. For users: README.md, docs/themes.md (every theme.toml key). The why behind the
+design: docs/development.md. Keep all three very short and written for a human reader.
 
 ## Modules
 
@@ -20,7 +21,11 @@ portrait 9:16, with the lyrics burnt in. User-facing docs: README.md.
   theme's wording: `hymn` if there are words, else `piece`).
 - `words.py`: `body(text)` turns pasted lyrics into the slides.txt body, every marker `[?]` / `[?] refrain`: splits on
   blank lines, verse numbers and Verse/Stanza/Refrain/Chorus headings, and repeats a refrain given once after every
-  verse. Pure text, no imports from the other modules; the CLI doesn't use it.
+  verse. Pure text, no imports from the other modules; only web.py uses it.
+- `web.py`: local server (bottle, 127.0.0.1 only) for a browser page in `page/`, not written yet; the API is in its
+  docstring. Edits slides.txt (`edit()` keeps comments and unknown lines; a save must name the version it was made to,
+  else 409), draws previews with hymn.py's and video.py's own functions, and builds by running hymn.py in its own
+  process group (`Build`, one at a time), reading progress from its output: the "Rendering " lines and ffmpeg's `time=`.
 - `constants.py`: `SIZE` (slideshow frame), `FPS`, `FADE`, `STYLES`, `MIN_CROP`, shared so the modules don't import
   each other circularly (hymn -> lyrics -> themes -> video).
 - `themes/<name>/`: a theme is a folder: `theme.toml`, `fonts/Regular.ttf` + `Italic.ttf`, the font's licence,
@@ -31,7 +36,7 @@ portrait 9:16, with the lyrics burnt in. User-facing docs: README.md.
   unknown theme, an unknown/invalid/missing key (`KEYS`: validator, description, example per key) or unusable fonts;
   `theme_names()` lists the folders, `DEFAULT` is hymnal. `Theme` = folder, family (read from the font: name ID 1, what
   libass matches), the required `LOOK` keys (four colours, lyrics size at 1080p), `video` (`Video`: its field defaults
-  are the defaults) and `youtube` (`Wording` per `YOUTUBE` key). A new key goes in `KEYS` and in README's example.
+  are the defaults) and `youtube` (`Wording` per `YOUTUBE` key). A new key goes in `KEYS` and in docs/themes.md.
   Also size ratios (title 1.7x, subtitle 0.8x, line pitch 1.45 em, label 26 px), `labels()` (per slide: `VERSE n` /
   `REFRAIN` / None; refrains are the `refrain`-marked slides if any marker says so, else slides whose text occurs more
   than once; verse numbers skip refrains) and `pages()` (a refrain right after a verse joins its page, one line below,
@@ -53,8 +58,7 @@ portrait 9:16, with the lyrics burnt in. User-facing docs: README.md.
   ffmpeg (blur, frame, dim, burn in ASS, copy audio). `probe_color()` reads the stream's color_transfer /
   primaries / space / pix_fmt; for HDR (`arib-std-b67` = HLG, `smpte2084` = PQ) `to_sdr()` tone-maps on the CPU
   (`setparams` with the source tags, then zscale to linear, hable `tonemap`, zscale to BT.709). It runs right after
-  the first downscale to the ~540p working size in `picture()`, not on the full source: at 4K that is ~16x cheaper
-  (+0.07 s per second of 4K video instead of +1.85 s) and the picture is blurred anyway. Outputs are always tagged
+  the first downscale to the ~540p working size in `picture()`, not on the full source (cost). Outputs are always tagged
   BT.709 via a `setparams` in the graph (ffmpeg 8 writes the frames' tags over `-color_*` flags, kept as well). Like
   `source_size`, `color` is injected into `build_command()` by `make_video()`, probed when omitted.
 
@@ -64,7 +68,7 @@ portrait 9:16, with the lyrics burnt in. User-facing docs: README.md.
   a fraction internally, ppm in slides.txt and printed output.
 - The audio timeline is master: slides.txt times, the ASS file and the output are all in recorder time. The video
   is retimed (setpts) to fit; its first/last frame is held where it doesn't cover the audio.
-- Audio is `-c:a copy` from the WAV: bit-exact, which is why outputs are MKV. Never re-encode it.
+- Audio is `-c:a copy`, which is why outputs are MKV. Never re-encode it.
 - The ASS `size` must equal the output frame: `video.output_size(orientation, height)`.
 - Framing modes: `crop` (user box from the header, trimmed to the output aspect), `cover` (source aspect within 3%
   of the output: fill), `fill` (otherwise: whole source centred over a blurred darker copy).
@@ -79,8 +83,9 @@ portrait 9:16, with the lyrics burnt in. User-facing docs: README.md.
   (band resized) at marker - fade/2; a page after a gap fades in over the fade before its marker (not before 0 or
   the previous page's end). The first fade-in at 0 and the final fade-out are unchanged.
 - Preview: `--preview START[+LEN]` renders that audio section to `preview.mkv` / `preview (portrait).mkv` with
-  the full-length ASS. Exactly those two names (`PREVIEWS`) don't count as built: `main()` lists a folder as
-  pending until it has another `*.mkv`. Inputs are `.mp4/.mov/.m4v` only, never `.mkv`.
+  the full-length ASS. `hymn.videos()` lists a folder's finished videos: every `*.mkv` but those two (`PREVIEWS`) and
+  `UNFINISHED`; `main()` lists a folder as pending while there are none. Inputs are `.mp4/.mov/.m4v` only, never `.mkv`.
+- Render through `hymn.finished(out)`: ffmpeg writes `.unfinished.mkv`, which replaces `out` only on success.
 - A section the video doesn't overlap at all would give ffmpeg no frames; `hymn.coverage()` guards against it,
   using the video stream's duration (`probe_duration(video, "v:0")`, falling back to the container's).
 - ffmpeg features: `main()` calls `require_ffmpeg()` before a build (xfade, tpad, libx264; `make_video()`
@@ -102,4 +107,5 @@ uv run ruff format && uv run ruff check && uv run pytest
 Run the CLI from the clone: `uv run hymn.py "hymns/<folder>" --preview 60+15`; from elsewhere,
 `uv run --project <clone> <clone>/hymn.py "<folder>" --preview 60+15`.
 
-`hymns/` and all media (audio, video, MKV) are gitignored; scratch renders go outside the repo.
+`hymns/`, `input/` (the user's source recordings; never touch either) and all media are gitignored; scratch renders go
+outside the repo.
