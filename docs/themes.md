@@ -1,5 +1,7 @@
 # Theme files
 
+Use the [theme design brief](taste-prompt.md) to commission a seasonal collection.
+
 ```
 themes/mytheme/        the folder's name is the theme's name
   theme.toml
