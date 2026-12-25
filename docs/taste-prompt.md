@@ -24,3 +24,15 @@ Give each theme a short folder name and supply an example theme.toml, font sourc
 Pair the strongest choices with representative recordings from the collection in a private listening guide. Render representative previews
 using scratch copies, including a long verse and a refrain, and review them at normal viewing size. Share the previews
 and your recommendations for approval before adding or replacing shipped themes.
+
+Example theme toml:
+# Dark blue-grey, warm light text
+# To make your own theme, copy this folder, rename it (its name is what `theme:` in slides.txt says) and edit this file.
+# Optional: a background.jpg beside it, and [video], [youtube.hymn] and [youtube.piece] sections (see docs/themes.md).
+background = "#1E2A33"
+lyrics = "#EEE9DF"
+accent = "#D9C9A8"  # title and refrains
+label = "#8E99A3"  # corner label
+size = 72  # lyrics, px on a 1920x1080 slide
+
+with fonts folder with italic.ttf and regular.ttf
