@@ -222,7 +222,7 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# organ-recordings: user hymn folders, media and generated files
+# hymnboard: user hymn folders, media and generated files
 /hymns/
 /input/
 *.[wW][aA][vV]

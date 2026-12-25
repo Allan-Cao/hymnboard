@@ -1,4 +1,4 @@
-# organ-recordings
+# hymnboard
 
 Turns organ recordings (recorder WAV) into YouTube videos: a slideshow, or, when the hymn folder also has a
 phone/camera clip, the clip blurred and darkened for privacy, synced to the WAV, framed to landscape 16:9 and
@@ -7,7 +7,7 @@ design: docs/development.md. Keep all three very short and written for a human r
 
 ## Modules
 
-The package is `organ_recordings/` (absolute imports); `themes/`, `hymns/` and `input/` are the user's folders at the
+The package is `hymnboard/` (absolute imports); `themes/`, `hymns/` and `input/` are the user's folders at the
 repo root. Commands `hymn` and `hymn-web` (pyproject.toml): their `main()` must return None, it is the exit status.
 
 - `hymn.py`: CLI and orchestration. `create()` sets up `hymns/<Title>/` (`HYMNS`, at the repo root whatever the cwd,
@@ -25,10 +25,10 @@ repo root. Commands `hymn` and `hymn-web` (pyproject.toml): their `main()` must 
 - `words.py`: `body(text)` turns pasted lyrics into the slides.txt body, every marker `[?]` / `[?] refrain`: splits on
   blank lines, verse numbers and Verse/Stanza/Refrain/Chorus headings, and repeats a refrain given once after every
   verse. Pure text, no imports from the other modules; only web.py uses it.
-- `web.py`: local server (bottle, 127.0.0.1 only) for a browser page in `organ_recordings/page/`, not written yet; the
+- `web.py`: local server (bottle, 127.0.0.1 only) for a browser page in `hymnboard/page/`, not written yet; the
   API is in its docstring. Edits slides.txt (`edit()` keeps comments and unknown lines; a save must name the version it
   was made to, else 409), draws previews with hymn.py's and video.py's own functions, and builds by running `-m
-  organ_recordings.hymn` in its own process group (`Build`, one at a time), reading progress from its output: the
+  hymnboard.hymn` in its own process group (`Build`, one at a time), reading progress from its output: the
   "Rendering " lines and ffmpeg's `time=`.
 - `constants.py`: `SIZE` (slideshow frame), `FPS`, `FADE`, `STYLES`, `MIN_CROP`, shared so the modules don't import
   each other circularly (hymn -> lyrics -> themes -> video).

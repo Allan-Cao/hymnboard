@@ -12,8 +12,8 @@ from typing import NamedTuple
 
 from PIL import ImageFont
 
-from organ_recordings.constants import STYLES
-from organ_recordings.video import BLUR, DIM
+from hymnboard.constants import STYLES
+from hymnboard.video import BLUR, DIM
 
 THEMES = Path(__file__).resolve().parents[1] / "themes"  # themes/<name>/theme.toml, fonts/, background.jpg (optional)
 DEFAULT = "hymnal"

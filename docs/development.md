@@ -2,14 +2,14 @@
 
 ```
 uv run ruff format && uv run ruff check && uv run pytest
-uv run python -m organ_recordings.sync VIDEO AUDIO    # print the offset, drift and confidence
+uv run python -m hymnboard.sync VIDEO AUDIO    # print the offset, drift and confidence
 ```
 
 Tests that need an ffmpeg filter or encoder you don't have are skipped.
 
 ## How it fits together
 
-The code is in `organ_recordings/`. `hymn.py` creates a hymn's folder and builds it. It reads `slides.txt`, loads the
+The code is in `hymnboard/`. `hymn.py` creates a hymn's folder and builds it. It reads `slides.txt`, loads the
 theme and looks for a clip. Without one, it draws each slide as a PNG and has ffmpeg crossfade them. With one, `sync.py`
 lines the clip up with the recording, `lyrics.py` writes the words as a subtitle file, and `video.py` runs ffmpeg to
 blur the clip and burn them in.

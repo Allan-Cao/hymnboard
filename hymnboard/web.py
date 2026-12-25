@@ -50,10 +50,10 @@ from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 import numpy as np
 from bottle import Bottle, abort, request, response, static_file
 
-from organ_recordings import hymn, sync, words
-from organ_recordings.lyrics import write_ass
-from organ_recordings.themes import DEFAULT, labels, load_theme, theme_names
-from organ_recordings.video import build_command, output_size
+from hymnboard import hymn, sync, words
+from hymnboard.lyrics import write_ass
+from hymnboard.themes import DEFAULT, labels, load_theme, theme_names
+from hymnboard.video import build_command, output_size
 
 PAGE = Path(__file__).resolve().parent / "page"
 PORT = 8437
@@ -327,7 +327,7 @@ class Build:
         self.name, self.video, self.time, self.error = folder.name, 0, 0.0, None
         self.process = subprocess.Popen(
             # -u: so that an exit message is the last line; -P: nothing is imported from the current folder
-            [sys.executable, "-P", "-u", "-m", "organ_recordings.hymn", folder],
+            [sys.executable, "-P", "-u", "-m", "hymnboard.hymn", folder],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -415,7 +415,7 @@ def main():
     try:
         server = serve(PORT)
     except OSError:
-        print(f"Already running at {url} (if that is another program: change PORT in organ_recordings/web.py)")
+        print(f"Already running at {url} (if that is another program: change PORT in hymnboard/web.py)")
         webbrowser.open(url)
         return
     hymn.require_ffmpeg(filters=("xfade", "tpad", "ass", "gblur"), encoders=("libx264",))

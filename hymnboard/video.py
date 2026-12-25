@@ -5,7 +5,7 @@ import subprocess
 from pathlib import Path
 from typing import Literal, NamedTuple
 
-from organ_recordings.constants import FPS, MIN_CROP
+from hymnboard.constants import FPS, MIN_CROP
 
 BLUR = 14.0  # gaussian sigma, in pixels of a 1080p frame (short side), for the picture: nobody must be recognisable
 DIM = 0.2  # darken the framed picture by this fraction (multiplicatively, toward black) so the lyrics stand out

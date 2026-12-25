@@ -2,7 +2,7 @@ import re
 
 import pytest
 
-from organ_recordings.words import body
+from hymnboard.words import body
 
 V1 = "Angels we have heard on high\nSweetly singing o'er the plains"
 V2 = "Shepherds, why this jubilee?\nWhy your joyous strains prolong?"

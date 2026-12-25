@@ -3,7 +3,7 @@ import wave
 import numpy as np
 import pytest
 
-from organ_recordings import sync
+from hymnboard import sync
 
 RATE = sync.RATE
 

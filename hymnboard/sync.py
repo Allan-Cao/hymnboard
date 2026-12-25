@@ -9,7 +9,7 @@ waveform of sustained organ tones the way waveform correlation does. The envelop
 all lags of either sign, and the peak is refined by parabolic interpolation. Drift is the least-squares slope of
 the offset measured in consecutive WINDOW-second windows across the overlap, kept only if clearly significant.
 
-Usage: uv run python -m organ_recordings.sync VIDEO AUDIO
+Usage: uv run python -m hymnboard.sync VIDEO AUDIO
 """
 
 import subprocess

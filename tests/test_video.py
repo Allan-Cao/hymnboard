@@ -4,9 +4,9 @@ import subprocess
 import numpy as np
 import pytest
 
-from organ_recordings.lyrics import write_ass
-from organ_recordings.themes import load_theme
-from organ_recordings.video import (
+from hymnboard.lyrics import write_ass
+from hymnboard.themes import load_theme
+from hymnboard.video import (
     BT709,
     build_command,
     darken,

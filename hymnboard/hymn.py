@@ -15,10 +15,10 @@ from pathlib import Path
 
 from PIL import Image, ImageColor, ImageDraw, ImageFilter, ImageOps
 
-from organ_recordings import sync
-from organ_recordings.constants import FADE, FPS, MIN_CROP, SIZE, STYLES, H, W
-from organ_recordings.lyrics import write_ass
-from organ_recordings.themes import (
+from hymnboard import sync
+from hymnboard.constants import FADE, FPS, MIN_CROP, SIZE, STYLES, H, W
+from hymnboard.lyrics import write_ass
+from hymnboard.themes import (
     DEFAULT,
     LABEL,
     LINE_HEIGHT,
@@ -33,7 +33,7 @@ from organ_recordings.themes import (
     pages,
     theme_names,
 )
-from organ_recordings.video import HDR, framing, output_size, probe_color, probe_size, render
+from hymnboard.video import HDR, framing, output_size, probe_color, probe_size, render
 
 HYMNS = Path(__file__).resolve().parents[1] / "hymns"  # hymn folders live here (gitignored), wherever the CLI runs
 AUDIO = {".wav", ".flac", ".aiff", ".aif", ".mp3", ".m4a", ".ogg", ".opus"}

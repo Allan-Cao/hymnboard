@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from organ_recordings import hymn, sync, video
-from organ_recordings.sync import SyncResult
-from organ_recordings.themes import DEFAULT, load_theme, theme_names
+from hymnboard import hymn, sync, video
+from hymnboard.sync import SyncResult
+from hymnboard.themes import DEFAULT, load_theme, theme_names
 
 
 def write_slides(folder, header="", body="[0:08]\nHark! the herald angels sing\n"):
@@ -574,7 +574,7 @@ def test_refrain_markers(tmp_path):
 
 
 def test_labels():
-    from organ_recordings.themes import labels
+    from hymnboard.themes import labels
 
     slides = [(1, "Intro?"), (2, "Gloria\n"), (3, ""), (4, "Two"), (5, " Gloria"), (6, "Three")]
     assert labels(slides) == [
@@ -597,7 +597,7 @@ def test_labels():
 
 
 def test_refrain_joins_the_verse_page_in_the_slideshow():
-    from organ_recordings.themes import Page, labels
+    from hymnboard.themes import Page, labels
 
     theme = load_theme("hymnal")
     slides = [(10.0, "One\nline"), (20.0, "Gloria"), (30.0, "Gloria"), (40.0, "Two"), (50.0, "Gloria")]
@@ -618,7 +618,7 @@ def test_refrain_joins_the_verse_page_in_the_slideshow():
 
 
 def test_identical_consecutive_slides_merge():
-    from organ_recordings.themes import labels
+    from hymnboard.themes import labels
 
     slides = [(5.0, ""), (10.0, "One"), (20.0, "Two")]  # an empty marker right away: the intro continues
     result = hymn.slideshow_pages(slides, labels(slides), 30.0, load_theme("night"))

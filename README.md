@@ -1,4 +1,4 @@
-# organ-recordings
+# hymnboard
 
 Makes a YouTube video from an organ recording. With only a recording you get a slideshow of the words. Add a phone or
 camera clip and you get that, blurred, darkened and synced, with the words on top, in landscape and portrait.
@@ -8,8 +8,8 @@ camera clip and you get that, blurred, darkened and synced, with the words on to
 You need Linux, [uv](https://docs.astral.sh/uv/) and ffmpeg.
 
 ```
-git clone https://github.com/Allan-Cao/organ-recordings
-cd organ-recordings
+git clone https://github.com/Allan-Cao/hymnboard
+cd hymnboard
 uv sync
 ```
 
