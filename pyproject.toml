@@ -8,6 +8,7 @@ license-files = ["LICENSE", "themes/*/OFL.txt"]
 authors = [{ name = "Allan Cao", email = "allan@allancao.ca" }]
 requires-python = ">=3.12"
 dependencies = [
+    "bottle>=0.13.5",
     "numpy>=2.0",
     "pillow>=10.2",
 ]
