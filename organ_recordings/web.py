@@ -1,4 +1,4 @@
-"""The local page for making hymn videos: `uv run web.py` serves it on this computer only and opens the browser.
+"""The local page for making hymn videos: `uv run hymn-web` serves it on this computer only and opens the browser.
 
 slides.txt stays the only record of a hymn; this edits it and calls hymn.py. JSON in and out; errors are
 {"error": message for the user}: 400 for a mistake to correct, 404 for no such hymn, 409 for a file changed on disk.
@@ -50,12 +50,10 @@ from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 import numpy as np
 from bottle import Bottle, abort, request, response, static_file
 
-import hymn
-import sync
-import words
-from lyrics import write_ass
-from themes import DEFAULT, labels, load_theme, theme_names
-from video import build_command, output_size
+from organ_recordings import hymn, sync, words
+from organ_recordings.lyrics import write_ass
+from organ_recordings.themes import DEFAULT, labels, load_theme, theme_names
+from organ_recordings.video import build_command, output_size
 
 PAGE = Path(__file__).resolve().parent / "page"
 PORT = 8437
@@ -328,7 +326,8 @@ class Build:
     def __init__(self, folder):
         self.name, self.video, self.time, self.error = folder.name, 0, 0.0, None
         self.process = subprocess.Popen(
-            [sys.executable, "-u", hymn.__file__, folder],  # -u: so that an exit message is the last line
+            # -u: so that an exit message is the last line; -P: nothing is imported from the current folder
+            [sys.executable, "-P", "-u", "-m", "organ_recordings.hymn", folder],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -416,8 +415,9 @@ def main():
     try:
         server = serve(PORT)
     except OSError:
-        print(f"Already running at {url} (if that is another program: change PORT in web.py)")
-        return webbrowser.open(url)
+        print(f"Already running at {url} (if that is another program: change PORT in organ_recordings/web.py)")
+        webbrowser.open(url)
+        return
     hymn.require_ffmpeg(filters=("xfade", "tpad", "ass", "gblur"), encoders=("libx264",))
     for left_over in hymn.HYMNS.glob(f"{UPLOAD}*"):
         shutil.rmtree(left_over)

@@ -6,9 +6,20 @@ Each verse is shown in pages of at most MAX_LINES lines; every line is its own e
 from math import ceil
 from pathlib import Path
 
-from constants import FADE
-from themes import LABEL, LINE_HEIGHT, SUBTITLE, TITLE, TRACKING, Theme, ass_scale, font, font_path, pages
-from themes import labels as slide_labels
+from organ_recordings.constants import FADE
+from organ_recordings.themes import (
+    LABEL,
+    LINE_HEIGHT,
+    SUBTITLE,
+    TITLE,
+    TRACKING,
+    Theme,
+    ass_scale,
+    font,
+    font_path,
+    pages,
+)
+from organ_recordings.themes import labels as slide_labels
 
 INTRO_ALONE = 8.0  # organ piece with no verses: show the title card this long
 INTRO_MIN = 1.0  # first verse later than this: show the title card until it starts

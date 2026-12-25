@@ -2,7 +2,7 @@ import re
 
 import pytest
 
-from lyrics import (
+from organ_recordings.lyrics import (
     FADE,
     LANDSCAPE,
     MAX_LINES,
@@ -16,7 +16,7 @@ from lyrics import (
     timestamp,
     write_ass,
 )
-from themes import LINE_HEIGHT, ass_scale, font_path, load_theme, theme_names
+from organ_recordings.themes import LINE_HEIGHT, ass_scale, font_path, load_theme, theme_names
 
 META = {"title": "Hark! The Herald Angels Sing", "subtitle": "Mendelssohn"}
 REGULAR = font_path(load_theme("hymnal"))

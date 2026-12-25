@@ -12,10 +12,10 @@ from typing import NamedTuple
 
 from PIL import ImageFont
 
-from constants import STYLES
-from video import BLUR, DIM
+from organ_recordings.constants import STYLES
+from organ_recordings.video import BLUR, DIM
 
-THEMES = Path(__file__).resolve().parent / "themes"  # themes/<name>/theme.toml, fonts/, background.jpg (optional)
+THEMES = Path(__file__).resolve().parents[1] / "themes"  # themes/<name>/theme.toml, fonts/, background.jpg (optional)
 DEFAULT = "hymnal"
 LINE_HEIGHT = 1.45  # line pitch, in font sizes (em)
 TITLE = 1.7  # title size, in lyrics sizes

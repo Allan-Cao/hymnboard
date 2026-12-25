@@ -4,9 +4,18 @@ import subprocess
 import numpy as np
 import pytest
 
-from lyrics import write_ass
-from themes import load_theme
-from video import BT709, build_command, darken, filter_escape, framing, output_size, probe_color, probe_size
+from organ_recordings.lyrics import write_ass
+from organ_recordings.themes import load_theme
+from organ_recordings.video import (
+    BT709,
+    build_command,
+    darken,
+    filter_escape,
+    framing,
+    output_size,
+    probe_color,
+    probe_size,
+)
 
 UHD, PHONE = (3840, 2160), (720, 1280)
 SDR = {"color_transfer": "bt709", "color_primaries": "bt709", "color_space": "bt709", "pix_fmt": "yuv420p"}

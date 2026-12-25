@@ -4,9 +4,8 @@ import shutil
 import pytest
 from PIL import Image, ImageFont
 
-import hymn
-import themes
-from themes import ass_scale, font, font_path, load_theme, theme_names
+from organ_recordings import hymn, themes
+from organ_recordings.themes import ass_scale, font, font_path, load_theme, theme_names
 
 SHIPPED = themes.THEMES
 META = {"title": "Hark", "subtitle": "J. G. Walther (1684-1748)"}

@@ -12,8 +12,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-import hymn
-import web
+from organ_recordings import hymn, web
 
 NAME = "Höh's: sei [Ehr]?"
 HEADER = "title: Höh\nsubtitle: S\ntheme: night\n# a comment\nblur: 20\n\n"

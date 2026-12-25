@@ -15,10 +15,10 @@ from pathlib import Path
 
 from PIL import Image, ImageColor, ImageDraw, ImageFilter, ImageOps
 
-import sync
-from constants import FADE, FPS, MIN_CROP, SIZE, STYLES, H, W
-from lyrics import write_ass
-from themes import (
+from organ_recordings import sync
+from organ_recordings.constants import FADE, FPS, MIN_CROP, SIZE, STYLES, H, W
+from organ_recordings.lyrics import write_ass
+from organ_recordings.themes import (
     DEFAULT,
     LABEL,
     LINE_HEIGHT,
@@ -33,9 +33,9 @@ from themes import (
     pages,
     theme_names,
 )
-from video import HDR, framing, output_size, probe_color, probe_size, render
+from organ_recordings.video import HDR, framing, output_size, probe_color, probe_size, render
 
-HYMNS = Path(__file__).resolve().parent / "hymns"  # hymn folders live here (gitignored), wherever the CLI runs
+HYMNS = Path(__file__).resolve().parents[1] / "hymns"  # hymn folders live here (gitignored), wherever the CLI runs
 AUDIO = {".wav", ".flac", ".aiff", ".aif", ".mp3", ".m4a", ".ogg", ".opus"}
 IMAGES = {".jpg", ".jpeg", ".png", ".webp"}
 VIDEO = {".mp4", ".mov", ".m4v"}  # not .mkv: that is what we write, and an .mkv in a folder means "already built"
@@ -239,9 +239,9 @@ def create(audio, video=None, title=None, subtitle=None, theme=None):
             shutil.copy2(video, folder)
     text = TEMPLATE.format(title=title, subtitle=subtitle, theme=theme)
     (folder / "slides.txt").write_text(text, encoding="utf-8")
-    print(f"\nCreated '{folder}/'. Edit '{folder}/slides.txt', then run `uv run hymn.py` to make the video.")
+    print(f"\nCreated '{folder}/'. Edit '{folder}/slides.txt', then run `uv run hymn` to make the video.")
     if video:
-        print(f"To check sync, framing and lyrics first: uv run hymn.py {shlex.quote(str(folder))} --preview 0:30+15")
+        print(f"To check sync, framing and lyrics first: uv run hymn {shlex.quote(str(folder))} --preview 0:30+15")
     return folder
 
 
@@ -593,8 +593,8 @@ def generate(folder, portrait=True, height=None, preview=None):
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__,
-        epilog="examples: hymn.py rec.wav [clip.mp4] (set up) | hymn.py (choose a folder to build) |"
-        " hymn.py 'Hark! The Herald Angels Sing' --preview 1:00+15 (build that folder)",
+        epilog="examples: hymn rec.wav [clip.mp4] (set up) | hymn (choose a folder to build) |"
+        " hymn 'Hark! The Herald Angels Sing' --preview 1:00+15 (build that folder)",
     )
     parser.add_argument(
         "paths",
@@ -625,7 +625,8 @@ def main():
             parser.error(f"to set up a hymn, give one recording ({', '.join(sorted(AUDIO))}) and optionally one video")
         if args.no_portrait or args.height or args.preview:
             parser.error("--no-portrait, --height and --preview are for building a folder, not setting one up")
-        return create(audio[0], video[0] if video else None, args.title, args.subtitle, args.theme)
+        create(audio[0], video[0] if video else None, args.title, args.subtitle, args.theme)
+        return
     if any(a is not None for a in (args.title, args.subtitle, args.theme)):
         parser.error("--title, --subtitle and --theme are for setting up a hymn, not building a folder")
     if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
@@ -640,7 +641,7 @@ def main():
     else:
         pending = sorted(p.parent for p in HYMNS.glob("*/slides.txt") if not videos(p.parent))
         if not pending:
-            sys.exit("No folders waiting for a video. Start one with: uv run hymn.py recording.wav [video.mp4]")
+            sys.exit("No folders waiting for a video. Start one with: uv run hymn recording.wav [video.mp4]")
         for i, folder in enumerate(pending, 1):
             print(f"{i}. {folder.name}")
         choice = input("Generate which? [1]: ").strip() or "1"
