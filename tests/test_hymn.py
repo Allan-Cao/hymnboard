@@ -41,7 +41,7 @@ def test_parse_untimed_slides(tmp_path):
     assert refrains == [False, True, False]
 
 
-@pytest.mark.parametrize("marker", ["Bridge", "0:1o", "??", "1:"])
+@pytest.mark.parametrize("marker", ["Bridge", "0:1o", "??", "1:", "NaN", "1:inf"])
 def test_parse_bad_marker(tmp_path, marker):
     write_slides(tmp_path, body=f"[0:08]\nOne\n\n[{marker}] x\nTwo\n")
     with pytest.raises(SystemExit, match=rf"'\[{re.escape(marker)}\]' should be a time"):

@@ -146,7 +146,7 @@ def edit(text, header, new):
         else:
             at = max((m.end() + 1 for m in hymn.HEADER.finditer(head)), default=0)
             head = head[:at] + line + head[at:]
-    new = new.strip("\n")
+    new = new.replace("\r\n", "\n").replace("\r", "\n").strip("\n")
     if not new.strip():
         return head
     if not hymn.MARKER.match(new):
@@ -212,12 +212,20 @@ def receive(filename):
 @app.post("/api/hymns")
 def new_hymn():
     data = request.json
-    uploads = {p.parent.name: p for p in hymn.HYMNS.glob(f"{UPLOAD}*/*")}
-    audio, video = uploads[data["audio"]], data["video"] and uploads[data["video"]]
-    folder = hymn.create(audio, video, *(data[key] for key in KEPT))
-    write(folder, edit(read(folder), {}, data["words"]))  # instead of the template's example verses
-    for upload in filter(None, (audio, video)):
-        shutil.rmtree(upload.parent)
+    with LOCK:
+        uploads = {p.parent.name: p for p in hymn.HYMNS.glob(f"{UPLOAD}*/*")}
+        audio, video = uploads.get(data["audio"]), uploads.get(data["video"])
+        if not audio or audio.suffix.lower() not in hymn.AUDIO:
+            abort(400, "Choose the recording again.")
+        if data["video"] and (not video or video.suffix.lower() not in hymn.VIDEO):
+            abort(400, "Choose the video clip again.")
+        hymn.probe_duration(audio)
+        if video:
+            hymn.probe_duration(video, "v:0")
+        folder = hymn.create(audio, video, *(data[key] for key in KEPT))
+        write(folder, edit(read(folder), {}, data["words"]))  # instead of the template's example verses
+        for upload in filter(None, (audio, video)):
+            shutil.rmtree(upload.parent)
     return {"name": folder.name}
 
 
@@ -288,12 +296,18 @@ def youtube():
 def preview():
     data = request.json
     folder, meta, slides, refrains, theme = unsaved(data)
+    index = data["slide"]
+    if type(index) is not int or not 0 <= index <= len(slides):
+        abort(400, "That slide no longer exists.")
     tags = labels(slides, refrains)
     slides = [(i * SPAN, text) for i, (_, text) in enumerate(slides, 1)]
-    end, at = (len(slides) + 1) * SPAN, data["slide"] * SPAN + 1  # 1 s in: faded in, and on a long verse's first page
+    end, at = (len(slides) + 1) * SPAN, index * SPAN + 1  # 1 s in: faded in, and on a long verse's first page
     response.content_type = "image/png"
     if clip := folder and hymn.media(folder)[1]:
-        return still(meta, slides, tags, clip, theme, end, at, data["shape"])
+        shape = data["shape"]
+        if shape not in hymn.CROP_KEYS:
+            abort(400, "Choose landscape or portrait for the preview.")
+        return still(meta, slides, tags, clip, theme, end, at, shape)
     page = next(p for p in hymn.slideshow_pages(slides, tags, end, theme) if p.start <= at < p.end)
     if page.verse or page.refrain:
         image = hymn.verse_slide(page, theme)

@@ -129,7 +129,8 @@ def test_edit_cannot_add_lines(newline):
     assert meta["title"] == "T crop: 1,1,99,99" and meta["dim"] == "0.5 [0:01]"
     assert "crop" not in meta and not slides
     meta, slides, _ = hymn.parse_text(web.edit(HEADER, {}, f"title: X{newline}blur: 1"), "")
-    assert (meta["title"], meta["blur"]) == ("Höh", "20") and slides == [(None, f"title: X{newline}blur: 1")]
+    line_break = "\n" if newline in ("\r", "\r\n") else newline
+    assert (meta["title"], meta["blur"]) == ("Höh", "20") and slides == [(None, f"title: X{line_break}blur: 1")]
 
 
 def test_save(call, folder):
@@ -143,6 +144,13 @@ def test_save(call, folder):
     assert status == 409 and "changed outside" in answer["error"]
     assert call("POST", path + "/build", data)[0] == 409
     assert text_of(folder) == saved and web.build is None
+
+
+def test_save_version_survives_windows_line_endings(call, folder):
+    path, data = f"/api/hymns/{NAME}", state(call, folder, words="[?]\r\nOne")
+    status, answer = call("PUT", path, data)
+    assert status == 200
+    assert call("PUT", path, data | answer) == (200, answer)
 
 
 def test_paste(call):
@@ -197,15 +205,19 @@ def test_peaks(call, folder):
     assert status == 400 and "ffmpeg could not process" in answer["error"] and "rec.wav" in answer["error"]
 
 
+@pytest.mark.ffmpeg
 def test_new_hymn(call, tmp_path):
-    def send(name, content=b"RIFF" * 500_000):
+    audio = sound(tmp_path / "audio.wav", length=24).read_bytes()  # more than two upload chunks
+    video = clip(tmp_path / "clip.mp4").read_bytes()
+
+    def send(name, content=audio):
         return call("POST", f"/api/uploads/{name}", raw=content)[1]["id"]
 
     data = {"title": "A/B", "subtitle": "", "theme": "frost", "words": "[?]\nOne"}
-    status, answer = call("POST", "/api/hymns", data | {"audio": send("réc.wav"), "video": send("clip.MP4", b"clip")})
+    status, answer = call("POST", "/api/hymns", data | {"audio": send("réc.wav"), "video": send("clip.MP4", video)})
     assert (status, answer) == (200, {"name": "A-B"})
     folder = hymn.HYMNS / "A-B"
-    assert (folder / "réc.wav").read_bytes() == b"RIFF" * 500_000 and (folder / "clip.MP4").read_bytes() == b"clip"
+    assert (folder / "réc.wav").read_bytes() == audio and (folder / "clip.MP4").read_bytes() == video
     meta, slides, _ = hymn.parse(folder)
     assert meta == {"title": "A/B", "subtitle": "", "theme": "frost"} and slides == [(None, "One")]
     data |= {"audio": send("rec.wav"), "video": None}
@@ -213,8 +225,21 @@ def test_new_hymn(call, tmp_path):
     assert status == 400 and "already exists" in answer["error"]
     assert call("POST", "/api/hymns", data | {"title": "C", "words": ""})[0] == 200  # the upload is still there
     assert hymn.parse(hymn.HYMNS / "C")[1] == []  # the template's example verses are gone
-    assert call("POST", "/api/hymns", data | {"title": "D", "audio": "../../x"})[0] == 500
+    assert call("POST", "/api/hymns", data | {"title": "D", "audio": "../../x"})[0] == 400
     assert sorted(p.name for p in hymn.HYMNS.iterdir()) == ["A-B", "C"]
+
+
+@pytest.mark.ffmpeg
+def test_create_with_unreadable_clip_can_be_retried(call, tmp_path):
+    audio = sound(tmp_path / "audio.wav").read_bytes()
+    recording = call("POST", "/api/uploads/audio.wav", raw=audio)[1]["id"]
+    # An audio-only file named as a clip still has a duration, but has no video stream.
+    bad_clip = call("POST", "/api/uploads/clip.mp4", raw=audio)[1]["id"]
+    data = {"title": "New", "subtitle": "", "theme": "hymnal", "words": "", "audio": recording, "video": bad_clip}
+    status, answer = call("POST", "/api/hymns", data)
+    assert status == 400 and "clip.mp4" in answer["error"]
+    assert not (hymn.HYMNS / "New").exists()
+    assert call("POST", "/api/hymns", data | {"video": None}) == (200, {"name": "New"})
 
 
 def test_upload_rejected(call):
@@ -262,6 +287,7 @@ def test_preview_slides(call, folder):
     assert picture(preview(0, name=None, title="Höh", subtitle="S", theme="night")) == title
     assert "No theme 'x'" in preview(0, theme="x")[1]["error"]
     assert "should be a time" in preview(0, words="[Bridge]\nOne")[1]["error"]
+    assert preview(9) == (400, {"error": "That slide no longer exists."})
     assert text_of(folder) == HEADER + WORDS + "\n"  # nothing is saved
 
 

@@ -181,12 +181,15 @@ def parse_text(text, folder):
     times = []
     for t, word in zip(marks, words, strict=True):
         try:
-            times.append(None if t.strip() == "?" else seconds(t))
+            start = None if t.strip() == "?" else seconds(t)
+            if start is not None and not math.isfinite(start):
+                raise ValueError
         except ValueError:
             sys.exit(
                 f"slides.txt: '[{t}]' should be a time, e.g. '[1:23]', or '[?]' for no time yet. If it belongs to the"
                 " words, put a space in front of it"
             )
+        times.append(start)
         if word and word.lower() != "refrain":
             sys.exit(f"slides.txt: '[{t}] {word}': after a time only 'refrain' is allowed, e.g. '[{t}] refrain'")
     refrains = [bool(w) for w in words] if any(words) else None
@@ -249,9 +252,12 @@ def probe_duration(path, stream="a:0"):
     """Duration of the file's first audio ("a:0") / video ("v:0") stream, else of the file; seconds."""
     probe = ["ffprobe", "-v", "error", "-select_streams", stream, "-show_entries", "stream=duration:format=duration"]
     info = json.loads(subprocess.check_output([*probe, "-of", "json", str(path)]))
-    found = [s.get("duration") for s in info.get("streams", [])] + [info.get("format", {}).get("duration")]
+    streams = info.get("streams", [])
+    if not streams:
+        raise subprocess.CalledProcessError(1, [*probe, str(path)], f"no {stream} stream")
+    found = [streams[0].get("duration"), info.get("format", {}).get("duration")]
     duration = next((float(d) for d in found if d not in (None, "N/A")), None)
-    if duration is None:
+    if duration is None or not math.isfinite(duration) or duration <= 0:
         raise subprocess.CalledProcessError(1, [*probe, str(path)], "no duration")
     return duration
 
