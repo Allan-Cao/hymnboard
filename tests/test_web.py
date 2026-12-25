@@ -205,6 +205,16 @@ def test_audio_ranges(call, folder):
     assert call("GET", path, headers={"Range": "bytes=250-"}) == (206, bytes(range(250, 256)))
 
 
+def test_zoomed_peaks_distinguish_nearby_attacks(call, folder, monkeypatch):
+    samples = np.zeros(180 * web.sync.RATE)
+    samples[web.sync.RATE] = 1
+    samples[web.sync.RATE + web.sync.RATE // 50] = 0.5
+    monkeypatch.setattr(web.sync, "load_mono", lambda path: samples)
+    peaks = call("GET", f"/api/hymns/{NAME}/peaks")[1]["peaks"]
+    assert len(peaks) == 32_000
+    assert [peak for peak in peaks if peak] == [1, 0.5]
+
+
 @pytest.mark.ffmpeg
 def test_peaks(call, folder):
     ffmpeg("-f", "lavfi", "-i", "sine=d=4,volume='if(lt(t,2),0,0.5)':eval=frame", folder / "rec.wav")

@@ -9,6 +9,10 @@ const Transport = (() => {
         const whole = Math.floor(seconds || 0);
         return Math.floor(whole / 60) + ":" + String(whole % 60).padStart(2, "0");
     };
+    const precise = seconds => {
+        const tenths = Math.round(Math.max(0, seconds || 0) * 10);
+        return Math.floor(tenths / 600) + ":" + String(Math.floor(tenths / 10) % 60).padStart(2, "0") + "." + tenths % 10;
+    };
     const percent = (part, total) => clamp(total ? part / total : 0, 0, 1) * 100 + "%";
 
     // Take the loudest sample in each column, so the small gaps in the waveform stay visible.
@@ -40,7 +44,8 @@ const Transport = (() => {
             class: [options.primary && "transport-primary", options.kind].filter(Boolean).join(" "),
             disabled: options.disabled,
             onclick: options.click,
-            "aria-keyshortcuts": hotkey === "←" ? "ArrowLeft" : hotkey || undefined,
+            "aria-keyshortcuts": hotkey || undefined,
+            "aria-label": options["aria-label"],
         }, label, hotkey && m("span.transport-key", { "aria-hidden": "true" }, hotkey));
     }
 
@@ -50,10 +55,11 @@ const Transport = (() => {
     window.focusMark = focusMark;
 
     return function () {
-        let attrs, root, wave, track, controller;
+        let attrs, root, wave, track, viewport, controller;
+        let zoom = 1;
         let current = 0, lastTick = 0, duration = 0;
         let ready = false, started = false, playing = false, error = "", loading = false;
-        let drag = null;
+        let drag = null, hover = null;
         const pending = new AbortController();
         const editing = () => !attrs.compact && attrs.editable !== false && !attrs.controls;
         const nextMark = () => attrs.next >= 0 ? attrs.marks?.[attrs.next] : null;
@@ -63,14 +69,27 @@ const Transport = (() => {
             const now = performance.now();
             if (!immediate && now - lastTick < 100) return;
             lastTick = now;
+            if (playing && !drag && viewport && track && zoom > 1) {
+                const x = time / duration * track.clientWidth;
+                if (x > viewport.scrollLeft + viewport.clientWidth * 0.9 || x < viewport.scrollLeft)
+                    viewport.scrollLeft = Math.max(0, x - viewport.clientWidth * 0.2);
+            }
             attrs.onseek?.(time);
             m.redraw();
+        }
+
+        function reveal(time) {
+            if (!viewport || !track || zoom <= 1) return;
+            const x = time / duration * track.clientWidth;
+            if (x < viewport.scrollLeft || x > viewport.scrollLeft + viewport.clientWidth)
+                viewport.scrollLeft = Math.max(0, x - viewport.clientWidth / 2);
         }
 
         function seek(time) {
             if (!ready || error) return;
             const value = clamp(time, 0, duration);
             wave.setTime(value);
+            reveal(value);
             notifyTime(value, true);
         }
 
@@ -113,9 +132,13 @@ const Transport = (() => {
             }
         }
 
-        function back() {
-            seek(wave.getCurrentTime() - 5);
-            if (playing) focusMark();
+        function changeZoom(factor) {
+            if (!ready || !viewport) return;
+            const next = clamp(zoom * factor, 1, 16);
+            if (next === zoom) return;
+            zoom = next;
+            m.redraw.sync();
+            viewport.scrollLeft = Math.max(0, current / duration * track.clientWidth - viewport.clientWidth / 2);
         }
 
         function mark() {
@@ -133,14 +156,28 @@ const Transport = (() => {
         }
 
         function keydown(event) {
-            if (!editing() || event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey ||
-                event.altKey || event.target.closest?.("input, select, textarea, [contenteditable], dialog")) return;
+            if (!editing() || !ready || error || event.defaultPrevented || event.isComposing || event.altKey ||
+                event.target.closest?.("input, select, textarea, [contenteditable], dialog")) return;
             const key = event.key;
+            if (event.ctrlKey || event.metaKey) {
+                if (key.toLowerCase() === "z" && !event.shiftKey) {
+                    if (!event.repeat) undo();
+                    event.preventDefault();
+                }
+                return;
+            }
             if (key === " " || key === "p" || key === "P") {
                 if (!event.repeat) togglePlay();
-            } else if (key === "ArrowLeft" && ready && !error && !event.target.closest?.("[role=slider]")) back();
-            else if (key === "ArrowRight" && ready && !error && !event.target.closest?.("[role=slider]")) seek(wave.getCurrentTime() + 5);
-            else if (key === "z" || key === "Z") undo();
+            } else if (key === "ArrowLeft" || key === "ArrowRight") {
+                // A focused marker handles its own arrows and stops propagation.
+                const step = event.shiftKey ? 5 : 0.1;
+                seek(wave.getCurrentTime() + (key === "ArrowLeft" ? -step : step));
+            } else if (key === "Home") seek(0);
+            else if (key === "End") seek(duration);
+            else if (key === "+" || key === "=") changeZoom(2);
+            else if (key === "-") changeZoom(0.5);
+            else if (key.toLowerCase() === "z" && event.shiftKey) changeZoom(1 / zoom);
+            else if (key === "z" || key === "Z") { if (!event.repeat) undo(); }
             else if (key === "m" || key === "M") {
                 if (!event.repeat) mark();
             } else return;
@@ -218,6 +255,7 @@ const Transport = (() => {
             }
             event.stopPropagation();
             event.preventDefault();
+            reveal(time);
             attrs.onmove?.(mark.index, clamp(time, 0, duration));
         }
 
@@ -234,7 +272,8 @@ const Transport = (() => {
                 "aria-valuemin": 0,
                 "aria-valuemax": duration,
                 "aria-valuenow": mark.time,
-                "aria-valuetext": clock(mark.time),
+                "aria-valuetext": precise(mark.time),
+                title: mark.label + " · " + precise(mark.time) + " · drag to adjust",
                 style: { left: positionStyle, width: hit + "px" },
                 onkeydown: (event) => moveKey(event, mark),
                 onpointerdown: (event) => {
@@ -245,7 +284,7 @@ const Transport = (() => {
                 onpointermove: (event) => {
                     if (drag?.index !== mark.index) return;
                     if (Math.abs(drag.start - event.clientX) >= 3) drag.moved = true;
-                    if (drag.moved) drag.time = position(event);
+                    if (drag.moved) { drag.time = position(event); m.redraw(); }
                 },
                 onpointerup: (event) => {
                     if (drag?.index !== mark.index) return;
@@ -276,7 +315,7 @@ const Transport = (() => {
                     seekAt(event.clientX ? position(event) : mark.time);
                 },
             }, m("span.transport-tag", number || (refrain ? ["R", m("span.transport-refrain-tail", "efrain")] : mark.label),
-                mark.index >= 0 && m("time", clock(mark.time))));
+                mark.index >= 0 && m("time", precise(mark.time))));
         }
 
         function timeline() {
@@ -288,10 +327,25 @@ const Transport = (() => {
             const first = timed[0]?.time ?? (marks.length ? 0 : duration);
             if (marks.length && first > 0) timed.unshift({ label: "Title", time: 0, index: -1 });
             const active = timed.findLast((mark) => mark.time <= current)?.index;
-            return m(".transport-wave", {
+            const cursor = drag?.time ?? hover;
+            return m(".transport-viewport", {
+                onscroll: () => { hover = null; },
+                oncreate: ({dom}) => { viewport = dom; },
+                onwheel: event => {
+                    if (zoom > 1 && Math.abs(event.deltaY) > Math.abs(event.deltaX) && !event.ctrlKey) {
+                        event.preventDefault();
+                        viewport.scrollLeft += event.deltaY;
+                    }
+                },
+            }, m(".transport-wave", {
+                style: {width: (zoom * 100) + "%"},
                 class: ready && !error && editing() ? "is-seekable" : "",
                 oncreate: ({ dom }) => { track = dom; },
                 onclick: (event) => seekAt(position(event)),
+                onpointermove: event => {
+                    if (ready && editing() && event.pointerType === "mouse") hover = position(event);
+                },
+                onpointerleave: () => { hover = null; },
             },
             m(".transport-segments", timed.map((mark, index) => {
                 const end = timed[index + 1]?.time ?? duration;
@@ -304,7 +358,10 @@ const Transport = (() => {
             ready && !error && !attrs.compact && m(".transport-playhead", {
                 "aria-hidden": "true", style: { left: percent(current, duration) },
             }),
-            loading && m("span.transport-loading", { role: "status" }, "Reading recording…"));
+            cursor != null && m(".transport-cursor", {
+                "aria-hidden": "true", style: {left: percent(cursor, duration)},
+            }, m("span", {class: cursor / duration * track.clientWidth - viewport.scrollLeft > viewport.clientWidth - 80 ? "before" : ""}, precise(cursor))),
+            loading && m("span.transport-loading", { role: "status" }, "Reading recording…")));
         }
 
         return {
@@ -312,7 +369,7 @@ const Transport = (() => {
                 root = vnode.dom;
                 controller = attrs.controller;
                 if (controller) Object.assign(controller, {
-                    seek, focusMark, getTime: () => wave?.getCurrentTime() ?? 0,
+                    seek, mark, focusMark, getTime: () => wave?.getCurrentTime() ?? 0,
                     pause: () => wave?.pause(),
                 });
                 load();
@@ -326,13 +383,13 @@ const Transport = (() => {
                 window.removeEventListener("keydown", keydown);
                 wave?.destroy();
                 if (controller?.seek === seek) {
-                    for (const key of ["seek", "focusMark", "getTime", "pause"]) delete controller[key];
+                    for (const key of ["seek", "mark", "focusMark", "getTime", "pause"]) delete controller[key];
                 }
             },
             view(vnode) {
                 attrs = vnode.attrs;
                 const next = nextMark();
-                const showMark = !!next && started;
+                const showMark = !!next;
                 const custom = attrs.controls != null || attrs.action != null;
                 return m(".transport", timeline(),
                     error && !attrs.onerror && m("p.transport-error", { role: "alert" }, error),
@@ -342,13 +399,15 @@ const Transport = (() => {
                                 primary: !!next && !started, kind: "transport-play",
                                 disabled: !editing() || !ready || !!error, click: togglePlay,
                             }),
-                            control("Back 5 s", "←", {
-                                kind: "transport-back", disabled: !editing() || !ready || !!error, click: back,
-                            }),
-                            m(".transport-clock", clock(current), m("span", " / " + clock(duration))),
+                            m(".transport-clock", precise(current), m("span", " / " + clock(duration))),
+                            m(".transport-zoom", {"aria-label": "Timeline zoom"}, [
+                                control("−", null, {kind: "transport-zoom-out", disabled: !ready || zoom <= 1, click: () => changeZoom(0.5), "aria-label": "Zoom out"}),
+                                m("button.transport-fit", {type: "button", onclick: () => changeZoom(1 / zoom), title: "Fit recording (Shift+Z)", "aria-label": "Fit recording"}, zoom + "×"),
+                                control("+", null, {kind: "transport-zoom-in", disabled: !ready || zoom >= 16, click: () => changeZoom(2), "aria-label": "Zoom in"}),
+                            ]),
                         ]),
                         m(".transport-right",
-                            showMark && control("Mark " + next.label.toLowerCase(), "M", {
+                            showMark && control("Mark " + next.label.toLowerCase() + " here", "M", {
                                 primary: true, kind: "transport-mark", disabled: !editing() || !ready || !!error, click: mark,
                             }),
                             m("p.transport-next-line", showMark ? attrs.nextLine : ""),

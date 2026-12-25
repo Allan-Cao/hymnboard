@@ -624,7 +624,7 @@ function tabBar(item, missing) {
   ]);
 }
 
-function showWords(item, marks, active) {
+function showWords(item, marks, active, next) {
   if (item.typing || !item.words.trim()) {
     return m("textarea.words-input", {
       "aria-label": "Words", spellcheck: false,
@@ -685,12 +685,18 @@ function showWords(item, marks, active) {
       }
       dom.dataset.active = active;
     },
-  }, marks.length ? marks.map((mark, index) => m("button.verse", {
-    type: "button", class: active === index + 1 ? "current" : "",
-    title: "Edit " + mark.label.toLowerCase(), onclick: event => editAt(event, index),
+  }, marks.length ? marks.map((mark, index) => m(".verse", {
+    class: [active === index + 1 && "current", index === next && "next"].filter(Boolean).join(" "),
   }, [
-    m("span.stamp", "[" + mark.stamp + "]" + mark.suffix), " ",
-    m("span.lines", mark.text),
+    m("button.stamp", {
+      type: "button",
+      disabled: !item.name || (mark.time === null && index !== next) || item.starting || (build.running && build.name === item.name),
+      title: mark.time === null ? "Mark at the playhead" : "Seek to " + mark.label.toLowerCase(),
+      onclick: () => mark.time === null
+        ? item.controller.mark?.()
+        : item.controller.seek?.(mark.time),
+    }, mark.time === null ? (index === next ? "Next · " + mark.label : mark.label + " · Not marked") : mark.label + " · " + timeText(mark.time)),
+    m("button.lines", {type: "button", title: "Edit " + mark.label.toLowerCase(), onclick: event => editAt(event, index)}, mark.text),
   ])) : button("Edit words", event => editAt(event, -1)));
 }
 
@@ -814,10 +820,8 @@ function buildControls(item, missing, invalid) {
       button("Open folder", () => openFolder(item.name), {primary: true}),
     ]);
   }
-  const hint = build.running || (missing && !item.started);
-  return m(".action-row", {class: hint ? "" : "button-only"}, [
-    hint ? m("span.action-text", build.running
-      ? build.name + " is still being built." : "Play, then press M as each verse or refrain starts.") : null,
+  return m(".action-row.button-only", [
+    build.running && m("span.action-text", {role: "status"}, build.name + " is still being built."),
     button("Build video", () => beginBuild(item), {primary: !disabled, disabled}),
   ]);
 }
@@ -842,19 +846,26 @@ function editorView(item) {
     button("Use the changed file", () => resolveConflict(item, false), {disabled: item.resolving}),
     button("Keep this version", () => resolveConflict(item, true), {disabled: item.resolving}),
   ]);
+  const expanded = item.metadataOpen ?? making;
   return m("main.editor", [
     m(".top-bar", [
       m("button.text-button", {type: "button", onclick: () => go(), disabled: backDisabled}, "All hymns"),
       m("small", {role: "status"}, status),
     ]),
-    headerFields(item),
+    m(".metadata", [
+      m("button.text-button", {
+        type: "button", "aria-expanded": String(expanded),
+        onclick: () => { item.metadataOpen = !expanded; },
+      }, "Title and theme"),
+      headerFields(item),
+    ]),
     m("section.side-panel", {"aria-label": "Hymn details"}, [
       tabBar(item, missing),
       conflict,
       notice(item.saveError, item.conflict ? null : button("Retry saving", () => save(item))),
       notice(item.error || invalid || item.audioError || item.previewError ||
         (pollError && build.running ? ["The build status could not be read."] : null)),
-      item.tab === "words" ? showWords(item, marks, active)
+      item.tab === "words" ? showWords(item, marks, active, next)
         : item.tab === "youtube" ? youtubePanel(item) : videoPanel(item),
     ]),
     m(".preview", [
@@ -871,12 +882,21 @@ function editorView(item) {
       onundo: () => undoMark(item),
       onplaying: playing => {
         item.playing = playing;
-        if (playing) item.started = true;
         m.redraw();
       },
       onseek: time => { item.time = time; refreshPreview(item); m.redraw(); },
       onerror: error => { item.audioError = ["The recording could not be played.", error.message || error]; m.redraw(); },
     }) : m(".empty-transport", {key: "empty"}, [m(".empty-wave"), controls, action]),
+    m("footer.shortcuts", {"aria-label": "Keyboard shortcuts"}, making ? [] : [
+      m("span", [m("kbd", "Space"), " Play / pause"]),
+      m("span", [m("kbd", "M"), " Mark"]),
+      m("span", [m("kbd", "←"), " ", m("kbd", "→"), " Step 0.1s"]),
+      m("span", [m("kbd", "+"), " ", m("kbd", "−"), " Zoom"]),
+      m("span", [m("kbd", "Ctrl/⌘ Z"), " Undo"]),
+      m("span", [m("kbd", "Shift Z"), " Fit"]),
+      m("span", [m("kbd", "Shift ←/→"), " Seek 5s"]),
+      m("span", [m("kbd", "Home/End"), " Start / end"]),
+    ]),
   ].map((child, index) => {
     // Mithril requires siblings to either all be keyed or all be unkeyed.
     if (child.key == null) child.key = index;

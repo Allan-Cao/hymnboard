@@ -23,9 +23,11 @@ Run `uv run hymnboard` in the project folder. Keep the terminal open while you w
 3. Press **Space** to play or pause. Press **M** as each verse or refrain starts. Edits save automatically.
 4. Choose **Build video**. When it finishes, **Open folder** shows the videos. Copy the title and description from **YouTube**.
 
-Click the waveform to seek, or use **←** and **→** to skip five seconds. **Z** undoes the last mark.
-Drag a mark to correct it, or focus it and use the arrow keys to adjust by 0.1 seconds. Hold **Shift** for
-one-second steps. Press **Esc** to leave the words editor and use playback shortcuts again.
+Click the waveform to seek. **+** and **−** zoom around the playhead. Scroll to pan and press **Shift+Z** to fit
+the whole recording. **←** and **→** step by a tenth of a second, or five seconds with **Shift**.
+
+Drag a mark to correct it. With a mark focused, the arrows adjust its time by 0.1 seconds or one second with **Shift**.
+**Ctrl+Z** (**⌘Z** on Mac) undoes a mark. **Esc** leaves the words editor.
 
 For an app menu shortcut, save this as `~/.local/share/applications/hymnboard.desktop`. Replace the example path
 with the full path to your project folder.

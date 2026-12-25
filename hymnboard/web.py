@@ -18,7 +18,7 @@ GET    /api/hymns/NAME         {header, words, version, saved, duration, clip: f
 PUT    /api/hymns/NAME         {version, header, words} -> {version}; 409 if version isn't the file on disk: nothing is
                                saved; GET it again for that version, or for the version to overwrite it with
 GET    /api/hymns/NAME/audio   the recording (range requests work)
-GET    /api/hymns/NAME/peaks   {peaks: [2000 numbers, 0 to 1]}
+GET    /api/hymns/NAME/peaks   {peaks: [up to 32000 numbers, 0 to 1]}
 POST   /api/hymns/NAME/open    shows the folder in the file manager -> {}
 POST   /api/words              {text: pasted lyrics} -> {words}
 POST   /api/preview            {name (null: a hymn not created yet), header, words, slide: 0 title, 1 first marker...,
@@ -262,7 +262,9 @@ def recording(name):
 @app.get("/api/hymns/<name>/peaks")
 def peaks(name):
     sound = np.abs(sync.load_mono(hymn.media(find(name))[0]).astype(float))
-    loudest = np.maximum.reduceat(sound, np.linspace(0, len(sound), 2000, endpoint=False, dtype=int))
+    # At 16× zoom a 2000 px timeline needs up to 32000 peaks. Short clips need fewer.
+    count = min(32_000, max(2_000, len(sound) * 200 // sync.RATE))
+    loudest = np.maximum.reduceat(sound, np.linspace(0, len(sound), count, endpoint=False, dtype=int))
     return {"peaks": (loudest / (loudest.max() or 1)).round(3).tolist()}
 
 

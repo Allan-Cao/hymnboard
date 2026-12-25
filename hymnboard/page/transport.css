@@ -1,9 +1,10 @@
 .transport { min-width: 0; }
+.transport-viewport { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin; }
 .transport-wave {
     position: relative;
     height: 100px;
     overflow: hidden;
-    touch-action: pan-y;
+    touch-action: pan-x pan-y;
 }
 .transport-wave.is-seekable { cursor: pointer; }
 .transport-segments, .transport-handles {
@@ -177,7 +178,6 @@
 }
 .transport-button:disabled .transport-key { color: inherit; }
 .transport-play { min-width: 96px; }
-.transport-back { min-width: 112px; }
 .transport-mark { min-width: 176px; }
 .transport-undo { min-width: 128px; }
 .transport-key {
@@ -199,4 +199,32 @@
     .transport-clock { margin-left: 0; }
     .transport-mark, .transport-undo { min-width: 0; }
     .transport-next-line:not(:empty) { order: 1; flex-basis: 100%; }
+}
+
+.transport-zoom { display: flex; flex-shrink: 0; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.transport-zoom .transport-button { width: 32px; height: 32px; padding: 0; font-size: 18px; }
+
+.transport-fit { border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; font-size: 13px; padding: 4px; }
+
+.transport-cursor {
+    position: absolute;
+    inset-block: 24px 10px;
+    z-index: 3;
+    border-left: 1px dashed var(--foreground);
+    pointer-events: none;
+}
+.transport-cursor span {
+    position: absolute;
+    background: var(--foreground);
+    color: var(--background);
+    padding: 1px 6px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    border-radius: 3px;
+}
+.transport-cursor span.before { right: 1px; }
+@media (max-width: 1000px) {
+    .transport-zoom { gap: 0; }
+    .transport-fit { padding-inline: 2px; min-width: 30px; }
+    .transport-next-line:not(:empty) { display: none; }
 }
