@@ -1,6 +1,7 @@
 import json
 import subprocess
 
+import numpy as np
 import pytest
 
 from lyrics import write_ass
@@ -205,3 +206,20 @@ def test_probe_rotated(tmp_path):
     ffmpeg("-display_rotation", "90", "-i", str(tmp_path / "v.mp4"), "-c", "copy", str(tmp_path / "r.mp4"))
     assert probe_size(tmp_path / "v.mp4") == (320, 240)
     assert probe_size(tmp_path / "r.mp4") == (240, 320)
+
+
+@pytest.mark.ffmpeg(filters=("ass", "gblur"), encoders=("libx264",))
+def test_still(tmp_path):
+    """Without audio, build_command() writes the frame at start as an image, with the video's colours."""
+    video, audio = tmp_path / "v.mp4", tmp_path / "a.wav"
+    ffmpeg("-f", "lavfi", "-i", "testsrc2=s=640x360:d=4", "-pix_fmt", "yuv420p", str(video))
+    ffmpeg("-f", "lavfi", "-i", "sine=d=4", "-c:a", "pcm_s16le", str(audio))
+    frames = []
+    for sound, name in [(audio, "out.mkv"), (None, "out.png")]:
+        cmd = build_command(video, sound, None, tmp_path / name, 1.0, 0.0, 4.0, start=2.0, orientation="portrait")
+        subprocess.run(cmd, check=True)
+        raw = tmp_path / f"{name}.rgb"
+        ffmpeg("-i", str(tmp_path / name), "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", str(raw))
+        frames.append(np.frombuffer(raw.read_bytes(), dtype=np.uint8).astype(int))
+    assert frames[0].size == frames[1].size == 1080 * 1920 * 3
+    assert abs(frames[0] - frames[1]).mean() < 3

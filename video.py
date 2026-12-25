@@ -141,7 +141,7 @@ def filter_escape(value):
 
 def build_command(
     video: Path,
-    audio: Path,
+    audio: Path | None,
     ass: Path | None,
     out: Path,
     offset: float,
@@ -164,6 +164,7 @@ def build_command(
     color is probe_color(video) (probed when omitted): an HDR source is tone-mapped to SDR first. Output is BT.709.
     dim darkens the framed picture (0 = unchanged, 1 = black), under the lyrics.
     fonts is the folder with the font the ass file names (a theme's fonts/); without it, a system font is used.
+    Without audio, out is a still image (.png): the frame at start.
     """
     size = output_size(orientation, height)
     frame = framing(source_size or probe_size(video), size, crop)
@@ -181,10 +182,15 @@ def build_command(
         if fonts:
             subtitles += f":fontsdir={filter_escape(str(fonts))}"
         graph += f",setpts=PTS+{start:.6f}/TB,{subtitles},setpts=PTS-{start:.6f}/TB"
-    return [
+    command = [
         *["ffmpeg", "-y", "-loglevel", "warning", "-stats"],
         *(["-ss", f"{seek:.6f}"] if seek else []),
         *["-i", str(video)],
+    ]
+    if not audio:
+        return [*command, "-filter_complex", graph + "[v]", "-map", "[v]", "-frames:v", "1", "-update", "1", str(out)]
+    return [
+        *command,
         *(["-ss", f"{start:.6f}"] if start else []),
         *["-t", f"{length:.6f}", "-i", str(audio)],
         *["-filter_complex", graph + "[v]", "-map", "[v]", "-map", "1:a"],
