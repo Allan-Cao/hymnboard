@@ -250,6 +250,7 @@ __marimo__/
 
 # Local, owner-specific notes
 CLAUDE.local.md
+AGENTS.local.md
 /.claude/
 # design export: stills from a real church clip, kept on this computer only
 /docs/design/**/hark-*.jpg

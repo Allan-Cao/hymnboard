@@ -26,11 +26,14 @@ repo root. One command, `hymnboard` = `python -m hymnboard` (`__main__.py`): no 
 - `words.py`: `body(text)` turns pasted lyrics into the slides.txt body, every marker `[?]` / `[?] refrain`: splits on
   blank lines, verse numbers and Verse/Stanza/Refrain/Chorus headings, and repeats a refrain given once after every
   verse. Pure text, no imports from the other modules; only web.py uses it.
-- `web.py`: local server (bottle, 127.0.0.1 only) for a browser page in `hymnboard/page/`, not written yet; the API is
+- `web.py`: local server (bottle, 127.0.0.1 only) for a browser page in `hymnboard/page/`; the API is
   in its docstring. Edits slides.txt (`edit()` keeps comments and unknown lines; a save must name the version it was
   made to, else 409), draws previews with hymn.py's and video.py's own functions, and builds by running `python -m
   hymnboard` on the folder in its own process group (`Build`, one at a time), reading progress from its output: the
   "Rendering " lines and ffmpeg's `time=`.
+- `page/`: Mithril 2.3.8 and wavesurfer.js 7.12.12 (vendored minified distributions with licences), local
+  fonts, plain JS and CSS. No CDN or bundler. Upload on Create only. Serialize saves using each returned version.
+  Use detailed peaks, red errors and titles that shrink to 22px before truncation.
 - `constants.py`: `SIZE` (slideshow frame), `FPS`, `FADE`, `STYLES`, `MIN_CROP`, shared so the modules don't import
   each other circularly (hymn -> lyrics -> themes -> video).
 - `themes/<name>/`: a theme is a folder: `theme.toml`, `fonts/Regular.ttf` + `Italic.ttf`, the font's licence,
@@ -115,4 +118,8 @@ Run the CLI from the clone: `uv run hymnboard "hymns/<folder>" --preview 60+15`;
 `hymns/`, `input/` (the user's source recordings; never touch either) and all media are gitignored; scratch renders go
 outside the repo.
 
-Unfinished work and the page design: start with docs/next-steps.md.
+## Working together
+
+Read AGENTS.local.md when present for private workspace notes. Keep reports short and group questions.
+Use only Terra subagents for delegated work, including implementation, renders and browser checks.
+Keep the backend minimal. Check playback and editing in a real browser. Use small conventional commits on main when asked. Ask before pushing.
