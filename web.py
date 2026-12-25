@@ -14,7 +14,7 @@ POST   /api/uploads/FILENAME   raw file as the body (fetch(url, {method: "POST",
 POST   /api/hymns              {title, subtitle, theme, words, audio: id, video: id or null} -> {name}
                                the uploads are gone afterwards, also after an error: send them again
 GET    /api/hymns/NAME         {name, folder, header, words, version, saved, audio, clip (file names; clip or null),
-                               duration, built, files: [paths], youtube: text of youtube.txt (first line: title) or ""}
+                               duration, built, files: [paths]}
 PUT    /api/hymns/NAME         {version, header, words} -> {version}; 409 if version isn't the file on disk: nothing is
                                saved; GET it again for that version, or for the version to overwrite it with
 GET    /api/hymns/NAME/audio   the recording (range requests work)
@@ -23,6 +23,8 @@ POST   /api/hymns/NAME/open    shows the folder in the file manager -> {}
 POST   /api/words              {text: pasted lyrics} -> {words}
 POST   /api/preview            {name (null: a hymn not created yet), header, words, slide: 0 title, 1 first marker...,
                                shape: "landscape" or "portrait" (only used with a clip)} -> PNG
+POST   /api/youtube            {name, header, words} as for a preview -> {title, description}, worked out from them. Not
+                               read from youtube.txt: each build writes that anew
 POST   /api/hymns/NAME/build   as PUT: saves, then starts the build -> {version}; 400 if one is running
 GET    /api/build              the last build: {name, state: "running" / "done" / "failed", progress: 0 to 1, error}, or
                                {state: null}. With a clip, landscape is the first half of progress, portrait the second
@@ -250,7 +252,6 @@ def open_hymn(name):
     text, version = read(folder)
     head, tail = split(text)
     audio, clip = hymn.media(folder)
-    youtube = folder / "youtube.txt"
     return {
         "name": name,
         "folder": str(folder),
@@ -262,7 +263,6 @@ def open_hymn(name):
         "clip": clip and clip.name,
         "duration": hymn.probe_duration(audio),
         **videos(folder),
-        "youtube": youtube.read_text(encoding="utf-8") if youtube.is_file() else "",
     }
 
 
@@ -296,13 +296,25 @@ def paste():
     return {"words": words.body(body()["text"])}
 
 
-@app.post("/api/preview")
-def preview():
-    data = body()
+def unsaved(data):
+    """(folder or None, meta, slides, refrains, theme) of a hymn with the request's edits, which aren't saved."""
     folder = find(data["name"]) if data.get("name") else None
     text = edit(read(folder)[0] if folder else "", data["header"], data["words"])
     meta, slides, refrains = hymn.parse_text(text, folder or hymn.HYMNS)
-    theme = load_theme(meta.get("theme") or DEFAULT)
+    return folder, meta, slides, refrains, load_theme(meta.get("theme") or DEFAULT)
+
+
+@app.post("/api/youtube")
+def youtube():
+    _, meta, slides, _, theme = unsaved(body())
+    title, _, description = hymn.youtube_text(meta, [text for _, text in slides if text], theme).partition("\n\n")
+    return {"title": title, "description": description.strip()}
+
+
+@app.post("/api/preview")
+def preview():
+    data = body()
+    folder, meta, slides, refrains, theme = unsaved(data)
     tags, clip = labels(slides, refrains), folder and hymn.media(folder)[1]
     if data["slide"] not in range(len(slides) + 1):
         abort(404, "There is no such slide")

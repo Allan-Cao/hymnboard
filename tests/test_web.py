@@ -174,11 +174,10 @@ def test_list_and_open(call, folder):
 
     video = folder / f"{NAME}.mkv"
     video.touch()
-    (folder / "youtube.txt").write_text("Höh\n\nWords")
     status, answer = call("GET", f"/api/hymns/{NAME}")
     assert status == 200 and answer["version"] == web.read(folder)[1]
     assert answer["header"] == {"title": "Höh", "subtitle": "S", "theme": "night", "blur": "20"}
-    assert (answer["words"], answer["youtube"]) == ("[0:01]\nOne\n\n[?]\nTwo", "Höh\n\nWords")
+    assert answer["words"] == "[0:01]\nOne\n\n[?]\nTwo"
     assert (answer["audio"], answer["clip"], answer["files"]) == ("rec.wav", None, [str(video)])
     assert answer["built"] == video.stat().st_mtime >= answer["saved"]
 
@@ -229,6 +228,24 @@ def test_upload_rejected(call, port):
     connection.sock.shutdown(1)
     assert connection.getresponse().status == 400
     assert list(hymn.HYMNS.iterdir()) == []
+
+
+# --- YouTube text ------------------------------------------------------------------------------------------------
+
+
+def test_youtube_text_is_worked_out_live(call, folder):
+    (folder / "youtube.txt").write_text("Edited by hand")
+    edits = {"header": {"title": "New"}, "words": "[?]\nOne\n\n[?]\n\n[?] refrain\nGloria"}
+    for name, subtitle in [(NAME, "S"), (None, "")]:
+        status, answer = call("POST", "/api/youtube", {"name": name} | edits)
+        assert (status, answer["title"]) == (200, "New - Organ Accompaniment / Hymn / Lyrics")
+        assert answer["description"] == f"Organ Hymns for Congregational Singing\n{subtitle}\n\nOne\n\nGloria"
+    piece = {"name": NAME, "header": {"subtitle": "J. S. Bach (1685-1750)"}, "words": ""}
+    assert call("POST", "/api/youtube", piece)[1]["title"] == "Höh - J. S. Bach"
+    assert (
+        "needs a 'title:' line" in call("POST", "/api/youtube", {"name": None, "header": {}, "words": ""})[1]["error"]
+    )
+    assert text_of(folder) == HEADER + WORDS + "\n" and (folder / "youtube.txt").read_text() == "Edited by hand"
 
 
 # --- previews ----------------------------------------------------------------------------------------------------
@@ -298,7 +315,8 @@ def test_build(call, folder):
     done = wait(call)
     assert done == {"name": NAME, "state": "done", "progress": pytest.approx(1, abs=0.1), "error": None}
     answer = call("GET", f"/api/hymns/{NAME}")[1]
-    assert answer["files"] == [str(folder / f"{NAME}.mkv")] and answer["youtube"].startswith("New - Organ")
+    assert answer["files"] == [str(folder / f"{NAME}.mkv")]
+    assert (folder / "youtube.txt").read_text().startswith("New - Organ")
 
 
 @pytest.mark.ffmpeg(filters=("xfade", "tpad", "ass", "gblur"), encoders=("libx264",))
