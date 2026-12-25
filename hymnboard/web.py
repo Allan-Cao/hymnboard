@@ -1,4 +1,4 @@
-"""The local page for making hymn videos: `uv run hymn-web` serves it on this computer only and opens the browser.
+"""The local page for making hymn videos: `uv run hymnboard` serves it on this computer only and opens the browser.
 
 slides.txt stays the only record of a hymn; this edits it and calls hymn.py. JSON in and out; errors are
 {"error": message for the user}: 400 for a mistake to correct, 404 for no such hymn, 409 for a file changed on disk.
@@ -327,7 +327,7 @@ class Build:
         self.name, self.video, self.time, self.error = folder.name, 0, 0.0, None
         self.process = subprocess.Popen(
             # -u: so that an exit message is the last line; -P: nothing is imported from the current folder
-            [sys.executable, "-P", "-u", "-m", "hymnboard.hymn", folder],
+            [sys.executable, "-P", "-u", "-m", "hymnboard", folder],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -429,7 +429,3 @@ def main():
         server.serve_forever()
     finally:
         stop_build()
-
-
-if __name__ == "__main__":
-    main()

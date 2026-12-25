@@ -170,7 +170,7 @@ def run_main(monkeypatch, *argv):
     calls = []
     monkeypatch.setattr(hymn, "create", lambda *a: calls.append(("create", *a)))
     monkeypatch.setattr(hymn, "generate", lambda folder, **kw: calls.append(("generate", folder, kw)))
-    monkeypatch.setattr(sys, "argv", ["hymn", *map(str, argv)])
+    monkeypatch.setattr(sys, "argv", ["hymnboard", *map(str, argv)])
     monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")  # main() wants ffmpeg on the PATH
     hymn.main()
     return calls
@@ -209,8 +209,12 @@ def test_main_lists_unbuilt_folders(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(hymn, "HYMNS", tmp_path)
     answers = iter(["0", "3", "x", "", "2"])  # bad answers are asked again
     monkeypatch.setattr("builtins.input", lambda _: next(answers))
-    assert run_main(monkeypatch)[0][1].name == "C"
+    assert run_main(monkeypatch, "--pick")[0][1].name == "C"
     assert str(tmp_path) not in capsys.readouterr().out
+
+    answers = iter(["1"])
+    kwargs = run_main(monkeypatch, "--pick", "--no-portrait", "--height", "720", "--preview", "60+5")[0][2]
+    assert kwargs == {"portrait": False, "height": 720, "preview": (60.0, 5.0)}
 
 
 @pytest.mark.ffmpeg(filters=("xfade", "tpad"), encoders=("libx264",))
@@ -218,7 +222,7 @@ def test_main_reports_unreadable_media(tmp_path, monkeypatch):
     folder = tmp_path / "Hark"
     write_slides(folder)
     (folder / "rec.wav").write_bytes(b"RIFF not really a wav")
-    monkeypatch.setattr(sys, "argv", ["hymn", str(folder)])
+    monkeypatch.setattr(sys, "argv", ["hymnboard", str(folder)])
     with pytest.raises(SystemExit, match=r"ffprobe could not process '.*rec\.wav'.*isn't damaged"):
         hymn.main()
     error = subprocess.CalledProcessError(1, ["ffmpeg", "-ss", "3", "-i", "v.mp4", "-i", "a.wav", "out.mkv"])

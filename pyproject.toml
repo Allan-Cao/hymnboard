@@ -14,8 +14,7 @@ dependencies = [
 ]
 
 [project.scripts]
-hymn = "hymnboard.hymn:main"
-hymn-web = "hymnboard.web:main"
+hymnboard = "hymnboard.__main__:main"
 
 [project.urls]
 Repository = "https://github.com/Allan-Cao/hymnboard"

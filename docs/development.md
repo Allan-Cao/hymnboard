@@ -14,10 +14,10 @@ theme and looks for a clip. Without one, it draws each slide as a PNG and has ff
 lines the clip up with the recording, `lyrics.py` writes the words as a subtitle file, and `video.py` runs ffmpeg to
 blur the clip and burn them in.
 
-`web.py` is a server for a browser page that isn't written yet. It edits `slides.txt`, draws previews with the same
-code as the real build, and builds by running `hymn.py` as a separate process, so that stopping a build also stops
-ffmpeg. Its API is described at the top of the file. It listens on this computer only and refuses requests from other
-sites.
+`web.py` is a server for a browser page that isn't written yet; `uv run hymnboard` on its own starts it. It edits
+`slides.txt`, draws previews with the same code as the real build, and builds by running `python -m hymnboard` as a
+separate process, so that stopping a build also stops ffmpeg. Its API is described at the top of the file. It listens on
+this computer only and refuses requests from other sites.
 
 ## Decisions worth knowing
 

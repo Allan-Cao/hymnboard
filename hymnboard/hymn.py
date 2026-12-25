@@ -239,9 +239,9 @@ def create(audio, video=None, title=None, subtitle=None, theme=None):
             shutil.copy2(video, folder)
     text = TEMPLATE.format(title=title, subtitle=subtitle, theme=theme)
     (folder / "slides.txt").write_text(text, encoding="utf-8")
-    print(f"\nCreated '{folder}/'. Edit '{folder}/slides.txt', then run `uv run hymn` to make the video.")
+    print(f"\nCreated '{folder}/'. Edit '{folder}/slides.txt', then run `uv run hymnboard --pick` to make the video.")
     if video:
-        print(f"To check sync, framing and lyrics first: uv run hymn {shlex.quote(str(folder))} --preview 0:30+15")
+        print(f"To check sync, framing and lyrics first: uv run hymnboard {shlex.quote(str(folder))} --preview 0:30+15")
     return folder
 
 
@@ -592,17 +592,20 @@ def generate(folder, portrait=True, height=None, preview=None):
 
 def main():
     parser = argparse.ArgumentParser(
+        prog="hymnboard",
         description=__doc__,
-        epilog="examples: hymn rec.wav [clip.mp4] (set up) | hymn (choose a folder to build) |"
-        " hymn 'Hark! The Herald Angels Sing' --preview 1:00+15 (build that folder)",
+        epilog="examples: hymnboard (open the page in the browser) | hymnboard rec.wav [clip.mp4] (set up) |"
+        " hymnboard --pick (choose a folder to build) |"
+        " hymnboard 'Hark! The Herald Angels Sing' --preview 1:00+15 (build that folder)",
     )
     parser.add_argument(
         "paths",
         nargs="*",
         type=Path,
         metavar="PATH",
-        help="RECORDING [VIDEO]: set up a new hymn folder | FOLDER: build that hymn folder | none: pick one to build",
+        help="RECORDING [VIDEO]: set up a new hymn folder | FOLDER: build that hymn folder",
     )
+    parser.add_argument("--pick", action="store_true", help="choose a hymn that has no video yet, and build it")
     parser.add_argument("--no-portrait", action="store_true", help="video: build landscape only, not also portrait")
     parser.add_argument("--height", type=height_arg, help="video: short side in pixels (default 1080; 2160 = 4K)")
     parser.add_argument(
@@ -615,6 +618,10 @@ def main():
     parser.add_argument("--subtitle", help='set up: the subtitle (author / composer), instead of asking; "" for none')
     parser.add_argument("--theme", help="set up: the theme (a folder in themes/), instead of asking")
     args = parser.parse_args()
+    if args.pick and args.paths:
+        parser.error("--pick lets you choose the folder: leave out PATH")
+    if not (args.pick or args.paths):
+        parser.error("add a recording, a hymn folder or --pick (only `hymnboard` on its own opens the page)")
     for path in args.paths:
         if not path.exists():
             sys.exit(f"No such folder or file: '{path}'")
@@ -641,7 +648,7 @@ def main():
     else:
         pending = sorted(p.parent for p in HYMNS.glob("*/slides.txt") if not videos(p.parent))
         if not pending:
-            sys.exit("No folders waiting for a video. Start one with: uv run hymn recording.wav [video.mp4]")
+            sys.exit("No folders waiting for a video. Start one with: uv run hymnboard recording.wav [video.mp4]")
         for i, folder in enumerate(pending, 1):
             print(f"{i}. {folder.name}")
         choice = input("Generate which? [1]: ").strip() or "1"
@@ -652,7 +659,3 @@ def main():
         generate(folder, portrait=not args.no_portrait, height=args.height, preview=args.preview)
     except subprocess.CalledProcessError as e:  # ffprobe/ffmpeg on a corrupt or unreadable file
         sys.exit(failed(e))
-
-
-if __name__ == "__main__":
-    main()

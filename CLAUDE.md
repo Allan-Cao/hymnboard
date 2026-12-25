@@ -8,10 +8,11 @@ design: docs/development.md. Keep all three very short and written for a human r
 ## Modules
 
 The package is `hymnboard/` (absolute imports); `themes/`, `hymns/` and `input/` are the user's folders at the
-repo root. Commands `hymn` and `hymn-web` (pyproject.toml): their `main()` must return None, it is the exit status.
+repo root. One command, `hymnboard` = `python -m hymnboard` (`__main__.py`): no arguments -> `web.main()`, else
+`hymn.main()`, which wants a PATH or `--pick`. Those `main()`s must return None: it is the exit status.
 
 - `hymn.py`: CLI and orchestration. `create()` sets up `hymns/<Title>/` (`HYMNS`, at the repo root whatever the cwd,
-  gitignored; the picker lists it, a folder path argument works from anywhere): asks for whatever `--title`,
+  gitignored; `--pick` lists it, a folder path argument works from anywhere): asks for whatever `--title`,
   `--subtitle` and `--theme` don't give, copies the audio, hardlinks the video (else copies), writes `slides.txt` from
   `TEMPLATE` (two `[?]` verses; it points to README.md for refrains, photos and video settings, so keep those
   documented there). `parse()` reads slides.txt (utf-8, BOM ok; exits without `title:`; header `key: value` lines +
@@ -25,10 +26,10 @@ repo root. Commands `hymn` and `hymn-web` (pyproject.toml): their `main()` must 
 - `words.py`: `body(text)` turns pasted lyrics into the slides.txt body, every marker `[?]` / `[?] refrain`: splits on
   blank lines, verse numbers and Verse/Stanza/Refrain/Chorus headings, and repeats a refrain given once after every
   verse. Pure text, no imports from the other modules; only web.py uses it.
-- `web.py`: local server (bottle, 127.0.0.1 only) for a browser page in `hymnboard/page/`, not written yet; the
-  API is in its docstring. Edits slides.txt (`edit()` keeps comments and unknown lines; a save must name the version it
-  was made to, else 409), draws previews with hymn.py's and video.py's own functions, and builds by running `-m
-  hymnboard.hymn` in its own process group (`Build`, one at a time), reading progress from its output: the
+- `web.py`: local server (bottle, 127.0.0.1 only) for a browser page in `hymnboard/page/`, not written yet; the API is
+  in its docstring. Edits slides.txt (`edit()` keeps comments and unknown lines; a save must name the version it was
+  made to, else 409), draws previews with hymn.py's and video.py's own functions, and builds by running `python -m
+  hymnboard` on the folder in its own process group (`Build`, one at a time), reading progress from its output: the
   "Rendering " lines and ffmpeg's `time=`.
 - `constants.py`: `SIZE` (slideshow frame), `FPS`, `FADE`, `STYLES`, `MIN_CROP`, shared so the modules don't import
   each other circularly (hymn -> lyrics -> themes -> video).
@@ -88,7 +89,7 @@ repo root. Commands `hymn` and `hymn-web` (pyproject.toml): their `main()` must 
   the previous page's end). The first fade-in at 0 and the final fade-out are unchanged.
 - Preview: `--preview START[+LEN]` renders that audio section to `preview.mkv` / `preview (portrait).mkv` with
   the full-length ASS. `hymn.videos()` lists a folder's finished videos: every `*.mkv` but those two (`PREVIEWS`) and
-  `UNFINISHED`; `main()` lists a folder as pending while there are none. Inputs are `.mp4/.mov/.m4v` only, never `.mkv`.
+  `UNFINISHED`; `--pick` lists a folder as pending while there are none. Inputs are `.mp4/.mov/.m4v` only, never `.mkv`.
 - Render through `hymn.finished(out)`: ffmpeg writes `.unfinished.mkv`, which replaces `out` only on success.
 - A section the video doesn't overlap at all would give ffmpeg no frames; `hymn.coverage()` guards against it,
   using the video stream's duration (`probe_duration(video, "v:0")`, falling back to the container's).
@@ -108,8 +109,8 @@ repo root. Commands `hymn` and `hymn-web` (pyproject.toml): their `main()` must 
 uv run ruff format && uv run ruff check && uv run pytest
 ```
 
-Run the CLI from the clone: `uv run hymn "hymns/<folder>" --preview 60+15`; from elsewhere,
-`uv run --project <clone> hymn "<folder>" --preview 60+15`.
+Run the CLI from the clone: `uv run hymnboard "hymns/<folder>" --preview 60+15`; from elsewhere,
+`uv run --project <clone> hymnboard "<folder>" --preview 60+15`.
 
 `hymns/`, `input/` (the user's source recordings; never touch either) and all media are gitignored; scratch renders go
 outside the repo.
