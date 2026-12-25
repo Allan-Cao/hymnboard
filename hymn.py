@@ -30,6 +30,7 @@ from themes import (
     labels,
     load_theme,
     pages,
+    theme_names,
 )
 from video import HDR, framing, output_size, probe_color, probe_size, render
 
@@ -44,42 +45,16 @@ CROP_KEYS = {"landscape": "crop", "portrait": "crop_portrait"}
 TEMPLATE = """\
 title: {title}
 subtitle: {subtitle}
-theme: hymnal
+theme: {theme}
 
-# theme: the look of the slides: hymnal (cream paper, dark red titles; the default), night (dark blue-grey,
-# warm light text) or frost (pale grey, slate blue). Lyrics over a video always use light text.
+# Each [?] starts a new slide: replace the ? with its time in the recording, e.g. [0:12], and the text with the words.
+# Refrains, photos and the video settings: see README.md.
+# Organ piece with no words? Delete everything below this line.
 
-# Each [m:ss] marker starts a new slide at that time in the audio; the text under it is the slide.
-# The intro slide (title + subtitle) shows from 0:00 until the first marker.
-# A marker with no text under it shows the intro slide again.
-# A slide whose text appears more than once (a refrain) is shown in the accent colour, in italics, labelled
-# REFRAIN; the others are labelled VERSE 1, VERSE 2, ... To choose the refrains yourself, write "refrain" after
-# their markers, e.g. "[1:09] refrain": then only the slides marked so are refrains.
-# Organ piece with no verses? Delete everything below this line.
-# Optional: put a photo (jpg/png) in this folder to use it as the intro background.
-
-# Optional: put a phone/camera video (mp4/mov/m4v) in this folder to use it, blurred, instead of the slides.
-# The recording replaces its sound and is synced to it automatically. To change a setting below,
-# delete the "# " in front of it:
-#   blur           how strongly the picture is blurred (0 = sharp, default 14)
-#   dim            how much to darken the picture so the lyrics stand out (0 to 1, default 0.2)
-#   crop           x,y,w,h: the part of the video shown in the landscape version, in pixels as the video plays
-#   crop_portrait  x,y,w,h: the same for the portrait (9:16) version
-#   offset         sync by hand: the time (seconds) in the video at which the recording starts, if auto-sync fails
-#   drift          with offset: how much faster the camera's clock runs than the recorder's, in ppm
-#   style          lyrics look: band (white text on a dark box, default) or shadow (white text, soft shadow)
-# blur: 14
-# dim: 0.2
-# crop: 0,0,3840,2160
-# crop_portrait: 1312,0,1216,2160
-# offset: 2.5
-# drift: 0
-# style: band
-
-[0:00]
+[?]
 First verse, one line of the slide per line here
 
-[0:00]
+[?]
 Second verse
 """
 
@@ -184,6 +159,7 @@ def seconds(t):
 def parse(folder):
     """Return (meta dict, [(start_seconds, slide_text), ...], refrains) from slides.txt.
 
+    start_seconds is None for a "[?]" marker: no time yet.
     refrains: per slide, whether its marker says "[m:ss] refrain"; None if no marker does (then refrains are
     detected from repeated text, themes.labels()). Any other word after a marker is an error.
     """
@@ -191,12 +167,20 @@ def parse(folder):
     meta = dict(re.findall(r"^(\w+):[ \t]*(.*?)[ \t]*$", head, flags=re.M))
     if not meta.get("title"):
         sys.exit(f"'{folder}/slides.txt' needs a 'title:' line at the top, e.g. 'title: Hark! The Herald Angels Sing'")
-    times, words, bodies = rest[::3], [w.strip() for w in rest[1::3]], rest[2::3]
-    for t, word in zip(times, words, strict=True):
+    marks, words, bodies = rest[::3], [w.strip() for w in rest[1::3]], rest[2::3]
+    times = []
+    for t, word in zip(marks, words, strict=True):
+        try:
+            times.append(None if t.strip() == "?" else seconds(t))
+        except ValueError:
+            sys.exit(
+                f"slides.txt: '[{t}]' should be a time, e.g. '[1:23]', or '[?]' for no time yet. If it belongs to the"
+                " words, put a space in front of it"
+            )
         if word and word.lower() != "refrain":
             sys.exit(f"slides.txt: '[{t}] {word}': after a time only 'refrain' is allowed, e.g. '[{t}] refrain'")
     refrains = [bool(w) for w in words] if any(words) else None
-    return meta, [(seconds(t), body.strip()) for t, body in zip(times, bodies, strict=True)], refrains
+    return meta, [(t, body.strip()) for t, body in zip(times, bodies, strict=True)], refrains
 
 
 def youtube_text(meta, verses, theme):
@@ -212,8 +196,8 @@ def youtube_text(meta, verses, theme):
     return re.sub(rf"\{{({'|'.join(values)})\}}", lambda m: values[m[1]], text)
 
 
-def create(audio, video=None, title=None, subtitle=None):
-    """Set up a hymn folder; title / subtitle not given are asked for."""
+def create(audio, video=None, title=None, subtitle=None, theme=None):
+    """Set up a hymn folder; title / subtitle / theme not given are asked for."""
     if not audio.is_file() or audio.suffix.lower() not in AUDIO:
         sys.exit(f"Not an audio file ({', '.join(sorted(AUDIO))}): {audio}")
     if video and (not video.is_file() or video.suffix.lower() not in VIDEO):
@@ -231,6 +215,11 @@ def create(audio, video=None, title=None, subtitle=None):
     subtitle = subtitle.strip()
     if any(not c.isprintable() for c in title + subtitle):
         sys.exit("The hymn name and subtitle can't contain control characters (e.g. a newline)")
+    if theme is None:
+        names = theme_names()
+        while theme not in names:
+            theme = input(f"Theme ({', '.join(names)}): ").strip()
+    load_theme(theme)  # exits if it is unknown or has a mistake
     folder.mkdir(parents=True)
     shutil.copy2(audio, folder)
     if video:
@@ -238,7 +227,8 @@ def create(audio, video=None, title=None, subtitle=None):
             os.link(video, folder / video.name)  # videos can be GBs: share the file instead of copying it
         except OSError:  # different filesystem, or links not supported
             shutil.copy2(video, folder)
-    (folder / "slides.txt").write_text(TEMPLATE.format(title=title, subtitle=subtitle), encoding="utf-8")
+    text = TEMPLATE.format(title=title, subtitle=subtitle, theme=theme)
+    (folder / "slides.txt").write_text(text, encoding="utf-8")
     print(f"\nCreated '{folder}/'. Edit '{folder}/slides.txt', then run `uv run hymn.py` to make the video.")
     if video:
         print(f"To check sync, framing and lyrics first: uv run hymn.py {shlex.quote(str(folder))} --preview 0:30+15")
@@ -546,6 +536,11 @@ def slideshow(folder, meta, slides, audio, duration, theme, tags=None):
 
 def generate(folder, portrait=True, height=None, preview=None):
     meta, slides, refrains = parse(folder)
+    if untimed := sum(t is None for t, _ in slides):
+        sys.exit(
+            f"{untimed} of {len(slides)} slides in '{folder}/slides.txt' still need a time: replace each [?] with the"
+            " time it starts in the recording, e.g. [1:23]"
+        )
     theme = load_theme(meta.get("theme") or DEFAULT)
     tags = labels(slides, refrains)
     audio, video = media(folder)
@@ -594,6 +589,7 @@ def main():
     )
     parser.add_argument("--title", help="set up: the hymn name, instead of asking")
     parser.add_argument("--subtitle", help='set up: the subtitle (author / composer), instead of asking; "" for none')
+    parser.add_argument("--theme", help="set up: the theme (a folder in themes/), instead of asking")
     args = parser.parse_args()
     for path in args.paths:
         if not path.exists():
@@ -605,9 +601,9 @@ def main():
             parser.error(f"to set up a hymn, give one recording ({', '.join(sorted(AUDIO))}) and optionally one video")
         if args.no_portrait or args.height or args.preview:
             parser.error("--no-portrait, --height and --preview are for building a folder, not setting one up")
-        return create(audio[0], video[0] if video else None, args.title, args.subtitle)
-    if args.title is not None or args.subtitle is not None:
-        parser.error("--title and --subtitle are for setting up a hymn, not building a folder")
+        return create(audio[0], video[0] if video else None, args.title, args.subtitle, args.theme)
+    if any(a is not None for a in (args.title, args.subtitle, args.theme)):
+        parser.error("--title, --subtitle and --theme are for setting up a hymn, not building a folder")
     if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
         sys.exit("ffmpeg not found. Install ffmpeg (with ffprobe) with your system's package manager.")
     require_ffmpeg(filters=("xfade", "tpad"), encoders=("libx264",))

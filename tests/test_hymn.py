@@ -1,5 +1,6 @@
 import argparse
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -12,7 +13,7 @@ import hymn
 import sync
 import video
 from sync import SyncResult
-from themes import DEFAULT, load_theme
+from themes import DEFAULT, load_theme, theme_names
 
 
 def write_slides(folder, header="", body="[0:08]\nHark! the herald angels sing\n"):
@@ -34,15 +35,32 @@ def test_parse_reads_bom_and_requires_title(tmp_path):
         hymn.parse(tmp_path)
 
 
+def test_parse_untimed_slides(tmp_path):
+    write_slides(tmp_path, body="[?]\nOne\n\n[?] refrain\nGloria\n\n[1:02.5]\nTwo\n [Bridge]\n")
+    _, slides, refrains = hymn.parse(tmp_path)
+    assert slides == [(None, "One"), (None, "Gloria"), (62.5, "Two\n [Bridge]")]
+    assert refrains == [False, True, False]
+
+
+@pytest.mark.parametrize("marker", ["Bridge", "0:1o", "??", "1:"])
+def test_parse_bad_marker(tmp_path, marker):
+    write_slides(tmp_path, body=f"[0:08]\nOne\n\n[{marker}] x\nTwo\n")
+    with pytest.raises(SystemExit, match=rf"'\[{re.escape(marker)}\]' should be a time"):
+        hymn.parse(tmp_path)
+
+
 # --- slides.txt header -------------------------------------------------------------------------------------------
 
 
-def test_template_keys_are_commented_out(tmp_path):
-    (tmp_path / "slides.txt").write_text(hymn.TEMPLATE.format(title="T", subtitle="S"))
+def test_template(tmp_path):
+    text = hymn.TEMPLATE.format(title="T", subtitle="S", theme="night")
+    (tmp_path / "slides.txt").write_text(text)
     meta, slides, refrains = hymn.parse(tmp_path)
-    assert meta == {"title": "T", "subtitle": "S", "theme": "hymnal"}
+    assert meta == {"title": "T", "subtitle": "S", "theme": "night"}
     assert refrains is None
-    assert [t for t, _ in slides] == [0.0, 0.0]
+    assert [t for t, _ in slides] == [None, None]
+    (tmp_path / "slides.txt").write_text(text.partition("[?]\n")[0])  # an organ piece: the examples deleted
+    assert hymn.parse(tmp_path) == (meta, [], None)
 
 
 def test_video_options_default_to_the_theme():
@@ -172,10 +190,12 @@ def test_main_routing(tmp_path, monkeypatch):
     assert run_main(monkeypatch, folder, "--height", "2160")[0][2]["portrait"] is True  # both by default
     clip, rec = tmp_path / "c.mp4", tmp_path / "r.wav"
     touch(tmp_path, "c.mp4", "r.wav", "notes.txt")
-    assert run_main(monkeypatch, clip, rec) == [("create", rec, clip, None, None)]  # either order
-    assert run_main(monkeypatch, rec) == [("create", rec, None, None, None)]
-    assert run_main(monkeypatch, rec, "--title", "Hark", "--subtitle", "") == [("create", rec, None, "Hark", "")]
-    for argv in [(rec, rec), (clip,), (rec, "--preview", "5"), (rec, tmp_path / "notes.txt"), (folder, "--title", "x")]:
+    assert run_main(monkeypatch, clip, rec) == [("create", rec, clip, None, None, None)]  # either order
+    assert run_main(monkeypatch, rec) == [("create", rec, None, None, None, None)]
+    given = ["--title", "Hark", "--subtitle", "", "--theme", "night"]
+    assert run_main(monkeypatch, rec, *given) == [("create", rec, None, "Hark", "", "night")]
+    bad = [(rec, rec), (clip,), (rec, "--preview", "5"), (rec, tmp_path / "notes.txt")]
+    for argv in [*bad, (folder, "--title", "x"), (folder, "--theme", "night")]:
         with pytest.raises(SystemExit):
             run_main(monkeypatch, *argv)
     with pytest.raises(SystemExit, match="No slides.txt"):
@@ -265,7 +285,7 @@ def test_create_links_video(tmp_path, monkeypatch):
     monkeypatch.setattr(hymn, "HYMNS", tmp_path / "hymns")
     (tmp_path / "rec.wav").write_bytes(b"RIFF")
     (tmp_path / "clip.mp4").write_bytes(b"video")
-    answers = iter(["Hark! The Herald", "Mendelssohn"])
+    answers = iter(["Hark! The Herald", "Mendelssohn", "frost"])
     monkeypatch.setattr("builtins.input", lambda _: next(answers))
     hymn.create(tmp_path / "rec.wav", tmp_path / "clip.mp4")
     folder = tmp_path / "hymns" / "Hark! The Herald"
@@ -273,7 +293,7 @@ def test_create_links_video(tmp_path, monkeypatch):
     assert os.path.samefile(folder / "clip.mp4", tmp_path / "clip.mp4")  # hardlinked, not copied
     assert (folder / "rec.wav").read_bytes() == b"RIFF"
     text = (folder / "slides.txt").read_text()
-    assert "# crop_portrait: " in text and "\ntheme: hymnal\n" in text and "color" not in text
+    assert text.startswith("title: Hark! The Herald\nsubtitle: Mendelssohn\ntheme: frost\n")
 
 
 @pytest.mark.parametrize(
@@ -316,7 +336,7 @@ def test_create_preview_hint_is_shell_quoted(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(hymn, "HYMNS", tmp_path / "hymns")
     (tmp_path / "rec.wav").write_bytes(b"RIFF")
     (tmp_path / "clip.mp4").write_bytes(b"video")
-    answers = iter(["Jesu, Joy of Man's Desiring", "Bach"])
+    answers = iter(["Jesu, Joy of Man's Desiring", "Bach", "night"])
     monkeypatch.setattr("builtins.input", lambda _: next(answers))
     hymn.create(tmp_path / "rec.wav", tmp_path / "clip.mp4")
     hint = capsys.readouterr().out.splitlines()[-1]
@@ -324,22 +344,41 @@ def test_create_preview_hint_is_shell_quoted(tmp_path, monkeypatch, capsys):
     assert Path(shlex.split(command)[3]) == tmp_path / "hymns" / "Jesu, Joy of Man's Desiring"
 
 
-def test_create_title_and_subtitle_given(tmp_path, monkeypatch):
+def test_create_asks_only_what_is_not_given(tmp_path, monkeypatch):
     monkeypatch.setattr(hymn, "HYMNS", tmp_path / "hymns")
     (tmp_path / "rec.wav").write_bytes(b"RIFF")
     monkeypatch.setattr("builtins.input", lambda p: pytest.fail(f"asked: {p}"))
-    hymn.create(tmp_path / "rec.wav", title="Hark", subtitle="")  # an empty subtitle is an answer
-    assert "title: Hark\nsubtitle: \n" in (tmp_path / "hymns" / "Hark" / "slides.txt").read_text()
+    hymn.create(tmp_path / "rec.wav", title="Hark", subtitle="", theme="night")  # an empty subtitle is an answer
+    assert "title: Hark\nsubtitle: \ntheme: night\n" in (tmp_path / "hymns" / "Hark" / "slides.txt").read_text()
     monkeypatch.setattr("builtins.input", lambda _: "Bach")  # only the missing one is asked
-    hymn.create(tmp_path / "rec.wav", title="Jesu")
+    hymn.create(tmp_path / "rec.wav", title="Jesu", theme="night")
     assert "title: Jesu\nsubtitle: Bach\n" in (tmp_path / "hymns" / "Jesu" / "slides.txt").read_text()
+
+
+def test_create_asks_for_the_theme_until_valid(tmp_path, monkeypatch):
+    monkeypatch.setattr(hymn, "HYMNS", tmp_path / "hymns")
+    (tmp_path / "rec.wav").write_bytes(b"RIFF")
+    answers, asked = iter(["", "nope", " frost "]), []  # there is no default
+    monkeypatch.setattr("builtins.input", lambda p: asked.append(p) or next(answers))
+    hymn.create(tmp_path / "rec.wav", title="Hark", subtitle="")
+    assert len(asked) == 3 and all(name in asked[0] for name in theme_names())
+    assert "\ntheme: frost\n" in (tmp_path / "hymns" / "Hark" / "slides.txt").read_text()
+
+
+@pytest.mark.parametrize("theme", ["nope", ""])
+def test_create_rejects_an_unknown_theme(tmp_path, monkeypatch, theme):
+    monkeypatch.setattr(hymn, "HYMNS", tmp_path / "hymns")
+    (tmp_path / "rec.wav").write_bytes(b"RIFF")
+    with pytest.raises(SystemExit, match=f"No theme '{theme}'"):
+        hymn.create(tmp_path / "rec.wav", title="Hark", subtitle="", theme=theme)
+    assert not (tmp_path / "hymns").exists()
 
 
 def test_create_copies_when_linking_fails(tmp_path, monkeypatch):
     monkeypatch.setattr(hymn, "HYMNS", tmp_path / "hymns")
     (tmp_path / "rec.wav").write_bytes(b"RIFF")
     (tmp_path / "clip.mov").write_bytes(b"video")
-    answers = iter(["Hark", ""])
+    answers = iter(["Hark", "", "night"])
     monkeypatch.setattr("builtins.input", lambda _: next(answers))
 
     def fail(*_):
@@ -392,6 +431,15 @@ def test_build_both_orientations(fake_ffmpeg, capsys):
     assert (kw["orientation"], kw["height"], portrait["height"]) == ("landscape", 1080, 1920)
     assert "PlayResX: 1080\nPlayResY: 1920" in (folder / "subtitles" / "portrait.ass").read_text()
     assert (folder / "youtube.txt").read_text().startswith("Hark - Organ Accompaniment")
+
+
+def test_untimed_slides_stop_the_build(fake_ffmpeg, monkeypatch):
+    folder, renders = fake_ffmpeg
+    write_slides(folder, body="[0:08]\nOne\n\n[?]\nTwo\n\n[?] refrain\nGloria\n")
+    monkeypatch.setattr(hymn, "probe_duration", lambda *a: pytest.fail("probed"))
+    with pytest.raises(SystemExit, match="2 of 3 slides in '.*slides.txt' still need a time"):
+        hymn.generate(folder)
+    assert renders == []
 
 
 def test_no_theme_line_uses_the_default(fake_ffmpeg):
