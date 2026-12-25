@@ -7,37 +7,48 @@ portrait 9:16, with the lyrics burnt in. User-facing docs: README.md.
 ## Modules
 
 - `hymn.py`: CLI and orchestration. `create()` sets up `hymns/<Title>/` (`HYMNS`, next to hymn.py whatever the cwd,
-  gitignored; the picker lists it, a folder path argument works from anywhere): copies the audio, hardlinks the video
-  (else copies), writes the `slides.txt` template. `parse()` reads slides.txt (utf-8, BOM ok; exits without `title:`;
-  header `key: value` lines + `[m:ss]` verse markers, a marker optionally followed by `refrain`; any other word
-  exits) -> (meta, slides, refrains or None). `theme_name()` validates `theme:` (default hymnal); `video_options()`
-  validates the video header keys (blur, dim, crop, crop_portrait, offset, drift, style); `generate()` checks the
-  times increase and fit the audio, builds the slideshow (`slideshow()`: PIL slides, ffmpeg `xfade` crossfades) or
-  the video (`make_video()`), then `youtube.txt`.
-- `constants.py`: `SIZE` (slideshow frame), `FPS`, `FADE`, `MIN_CROP`, shared so hymn.py, lyrics.py and video.py don't
-  import each other circularly.
-- `themes.py`: `THEMES` (hymnal / night / frost: flat background, lyrics, accent, label colours, font family, lyrics
-  size at 1080p), size ratios (title 1.7x, subtitle 0.8x, line pitch 1.45 em, label 26 px), `labels()` (per slide:
-  `VERSE n` / `REFRAIN` / None; refrains are the `refrain`-marked slides if any marker says so, else slides whose
-  text occurs more than once; verse numbers skip refrains) and `pages()` (a refrain right after a verse joins its
-  page, one line below, keeping the verse's label, if the renderer's `fits` allows; else it is its own page).
-  `ass_scale()` reads OS/2 win metrics: libass sizes fonts by usWinAscent + usWinDescent, PIL by em.
-- `fonts/`: the vendored OFL fonts, static Regular + Italic, only font files (libass tries to load every file
-  there); licences in `licenses/fonts/`. Libre Caslon Text and Crimson Pro are variable upstream (google/fonts),
-  instanced once at wght 400 with fontTools (not a dependency). PIL loads them by path; libass via `fontsdir=` on the
-  `ass` filter, matched by family name (`Theme.family`, e.g. "IM FELL English").
+  gitignored; the picker lists it, a folder path argument works from anywhere): asks for whatever `--title`,
+  `--subtitle` and `--theme` don't give, copies the audio, hardlinks the video (else copies), writes `slides.txt` from
+  `TEMPLATE` (two `[?]` verses; it points to README.md for refrains, photos and video settings, so keep those
+  documented there). `parse()` reads slides.txt (utf-8, BOM ok; exits without `title:`; header `key: value` lines +
+  `[m:ss]` verse markers, a marker optionally followed by `refrain`; any other word exits) -> (meta, slides, refrains
+  or None); a `[?]` marker (no time yet) parses to a start of None, and `generate()` exits while any is left.
+  `video_options(meta, theme)` validates the video header keys (blur, dim, crop, crop_portrait, offset, drift, style),
+  falling back to `theme.video` for blur, dim and style; `generate()` checks the times increase and fit the audio,
+  builds the slideshow (`slideshow()`: PIL slides, ffmpeg `xfade` crossfades; `intro_photo()`: a picture in the hymn
+  folder, else the theme's `background.*`) or the video (`make_video()`), then `youtube.txt` (`youtube_text()`, in the
+  theme's wording: `hymn` if there are words, else `piece`).
+- `words.py`: `body(text)` turns pasted lyrics into the slides.txt body, every marker `[?]` / `[?] refrain`: splits on
+  blank lines, verse numbers and Verse/Stanza/Refrain/Chorus headings, and repeats a refrain given once after every
+  verse. Pure text, no imports from the other modules; the CLI doesn't use it.
+- `constants.py`: `SIZE` (slideshow frame), `FPS`, `FADE`, `STYLES`, `MIN_CROP`, shared so the modules don't import
+  each other circularly (hymn -> lyrics -> themes -> video).
+- `themes/<name>/`: a theme is a folder: `theme.toml`, `fonts/Regular.ttf` + `Italic.ttf`, the font's licence,
+  optional `background.jpg/png/webp`. Shipped: hymnal, night, frost. Only font files in `fonts/` (libass tries to load
+  every file there). Libre Caslon Text and Crimson Pro are variable upstream (google/fonts), instanced once at wght 400
+  with fontTools (not a dependency).
+- `themes.py`: `load_theme(name) -> Theme` reads the folder on every call (clearing the font caches) and exits on an
+  unknown theme, an unknown/invalid/missing key (`KEYS`: validator, description, example per key) or unusable fonts;
+  `theme_names()` lists the folders, `DEFAULT` is hymnal. `Theme` = folder, family (read from the font: name ID 1, what
+  libass matches), the required `LOOK` keys (four colours, lyrics size at 1080p), `video` (`Video`: its field defaults
+  are the defaults) and `youtube` (`Wording` per `YOUTUBE` key). A new key goes in `KEYS` and in README's example.
+  Also size ratios (title 1.7x, subtitle 0.8x, line pitch 1.45 em, label 26 px), `labels()` (per slide: `VERSE n` /
+  `REFRAIN` / None; refrains are the `refrain`-marked slides if any marker says so, else slides whose text occurs more
+  than once; verse numbers skip refrains) and `pages()` (a refrain right after a verse joins its page, one line below,
+  keeping the verse's label, if the renderer's `fits` allows; else it is its own page). PIL loads fonts by path
+  (`font_path(theme, italic)`); libass via `fontsdir=` (`build_command(fonts=)`, the theme's `fonts/`) and
+  `Theme.family`. `ass_scale(path)` reads OS/2 win metrics: libass sizes fonts by usWinAscent + usWinDescent, PIL by em.
 - `sync.py`: `find_sync(video, audio) -> SyncResult(offset, drift, confidence)` by cross-correlating onset
   envelopes. Below `MIN_CONFIDENCE` the result is treated as failed.
-- `lyrics.py`: `write_ass(path, meta, verses, duration, size, style, theme, labels)` writes the title card + verses
-  as ASS subtitles, in the theme's font and size ratios but always `VIDEO_COLORS` (the night theme's light-on-dark
-  colours); refrains accent italic; the corner label is one event per run of pages with the same label (bottom right;
-  top left in portrait, clear of the Shorts UI). A refrain joins its verse's page only if both total <= `MAX_LINES`
-  source lines. Sizes are em internally, converted to ASS `\fs` with `ass_scale()`. `style` is "band" (default) or
-  "shadow" (`LOOKS`); hymn.py passes it only when slides.txt sets `style:`, so lyrics.py's default applies
-  otherwise. Band: back-to-back pages get abutting box events (overlapping
-  half-faded boxes would dip in opacity), so the box stays steady and is resized at the cut while the text is out.
-  Verses longer than `MAX_LINES` (4) are split into balanced pages with the verse's time divided by line count;
-  users add mid-verse `[m:ss]` markers for exact page timing.
+- `lyrics.py`: `write_ass(path, meta, verses, duration, size, theme, style=None, labels=None)` writes the title card +
+  verses as ASS subtitles, in the theme's font and size ratios but the `theme.video` colours (light on dark); refrains
+  accent italic; the corner label is one event per run of pages with the same label (bottom right; top left in
+  portrait, clear of the Shorts UI). A refrain joins its verse's page only if both total <= `MAX_LINES` source lines.
+  Sizes are em internally, converted to ASS `\fs` with `ass_scale()`. `style` is "band" or "shadow"
+  (`constants.STYLES`, drawn per `LOOKS`), None = `theme.video.style`. Band: back-to-back pages get abutting box events
+  (overlapping half-faded boxes would dip in opacity), so the box stays steady and is resized at the cut while the text
+  is out. Verses longer than `MAX_LINES` (4) are split into balanced pages with the verse's time divided by line
+  count; users add mid-verse `[m:ss]` markers for exact page timing.
 - `video.py`: `framing()` decides what part of the source fills the frame; `build_command()` / `render()` run
   ffmpeg (blur, frame, dim, burn in ASS, copy audio). `probe_color()` reads the stream's color_transfer /
   primaries / space / pix_fmt; for HDR (`arib-std-b67` = HLG, `smpte2084` = PQ) `to_sdr()` tone-maps on the CPU
