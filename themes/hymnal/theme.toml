@@ -1,6 +1,6 @@
 # Cream paper, dark red titles
 # To make your own theme, copy this folder, rename it (its name is what `theme:` in slides.txt says) and edit this file.
-# Optional: a background.jpg beside it, and [video], [youtube.hymn] and [youtube.piece] sections (see README.md).
+# Optional: a background.jpg beside it, and [video], [youtube.hymn] and [youtube.piece] sections (see docs/themes.md).
 background = "#EEE7D8"
 lyrics = "#1F1B16"
 accent = "#9A2B22"  # title and refrains

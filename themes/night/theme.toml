@@ -1,6 +1,6 @@
 # Dark blue-grey, warm light text
 # To make your own theme, copy this folder, rename it (its name is what `theme:` in slides.txt says) and edit this file.
-# Optional: a background.jpg beside it, and [video], [youtube.hymn] and [youtube.piece] sections (see README.md).
+# Optional: a background.jpg beside it, and [video], [youtube.hymn] and [youtube.piece] sections (see docs/themes.md).
 background = "#1E2A33"
 lyrics = "#EEE9DF"
 accent = "#D9C9A8"  # title and refrains
