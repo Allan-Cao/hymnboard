@@ -1,0 +1,73 @@
+/* Starting values of the three looks. The sheets on the Looks page (LookSystem, LookSchola, LookCabin) override them. */
+:root, [data-look="system"] {
+  --face: system-ui, sans-serif;
+  --title: 24px;
+  --words: 16px;
+  --text: 15px;
+  --leading: 24px;
+  --strong: 600;
+  --page: #f1f1f1;
+  --field: #ffffff;
+  --stage: #d9d9d9;
+  --ink: #1a1a1a;
+  --muted: #5a5a5a;
+  --line: #cdcdcd;
+  --edge: #858585;
+  --tint: #e4e4e4;
+  --time: #5a5a5a;
+  --mark: #1a1a1a;
+  --wave: #898989;
+  --played: #333333;
+  --action: #1a1a1a;
+  --on-action: #ffffff;
+  --error: #b00020;
+}
+[data-look="schola"] {
+  --face: 'TeX Gyre Schola', 'Century Schoolbook', serif;
+  --title: 25px;
+  --words: 16px;
+  --text: 15px;
+  --leading: 24px;
+  --strong: 700;
+  --page: #ffffff;
+  --field: #ffffff;
+  --stage: #ececec;
+  --ink: #141414;
+  --muted: #575757;
+  --line: #d4d4d4;
+  --edge: #8a8a8a;
+  --tint: #f0f0f0;
+  --time: #b3121f;
+  --mark: #b3121f;
+  --wave: #929292;
+  --played: #333333;
+  --action: #141414;
+  --on-action: #ffffff;
+  --error: #b3121f;
+}
+[data-look="cabin"] {
+  --face: Cabin, 'Gill Sans', sans-serif;
+  --title: 26px;
+  --words: 17px;
+  --text: 16px;
+  --leading: 25px;
+  --strong: 600;
+  --page: #262827;
+  --field: #1c1e1d;
+  --stage: #1c1e1d;
+  --ink: #eceae4;
+  --muted: #a9aba6;
+  --line: #3e4240;
+  --edge: #7b807c;
+  --tint: #363a38;
+  --time: #a9aba6;
+  --mark: #eceae4;
+  --wave: #6d726e;
+  --played: #b9bbb4;
+  --action: #eceae4;
+  --on-action: #1c1e1d;
+  --error: #ff9384;
+}
+*, *::before, *::after { box-sizing: border-box; }
+::placeholder { color: var(--muted); opacity: 1; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }

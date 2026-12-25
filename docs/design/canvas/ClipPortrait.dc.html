@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone clip, portrait</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="hymn.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prata&amp;family=Figtree:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="hymn" style="width: 1366px; height: 768px; box-sizing: border-box; padding: 0 24px; display: grid; grid-template-columns: 430px 864px; grid-template-rows: 90px 486px 116px 56px; column-gap: 24px; overflow: hidden; background: var(--background); font-family: var(--font-body); font-size: var(--body); line-height: 24px; color: var(--foreground)">
+<div aria-hidden="true" style="position: absolute; width: 0; height: 0; overflow: hidden"><dc-import name="Style" apply="{{ true }}" hint-size="0px,0px"></dc-import></div>
+<div style="padding-top: 16px"><dc-import name="TopBar" placed="yes" hint-size="430px,58px"></dc-import></div>
+<div style="padding-top: 16px"><dc-import name="TitleFields" placed="yes" title="Hark! The Herald Angels Sing" subtitle="Charles Wesley / Felix Mendelssohn" theme="hymnal" hint-size="864px,58px"></dc-import></div>
+<div style="height: 486px; position: relative; border: 1px solid var(--foreground-muted); overflow: hidden; display: flex; flex-direction: column">
+<div style="flex: none"><dc-import name="SideTabs" placed="yes" here="video" video="yes" hint-size="428px,44px"></dc-import></div>
+<dc-import name="VideoSettings" placed="yes" shape="portrait" hint-size="428px,312px"></dc-import>
+</div>
+<div style="height: 486px; display: flex; justify-content: center; background: var(--surface); outline: 1px solid var(--foreground-muted); outline-offset: -1px"><img src="/_blob/79cd22b6ea8058a8c33a178473d95caf" alt="Still from the clip with the words of verse 2, portrait" style="display: block; width: 273px; height: 486px; object-fit: cover; outline: 1px solid var(--foreground-muted); outline-offset: -1px"></div>
+<div style="grid-column: 1 / -1; padding-top: 16px; height: 116px"><dc-import name="Waveform" placed="yes" song="hark" verse="3" at="70" hint-size="1318px,100px"></dc-import></div>
+<div style="padding-top: 16px"><dc-import name="Transport" placed="yes" time="1:10 / 2:47" hint-size="430px,40px"></dc-import></div>
+<div style="display: flex; align-items: center; gap: 8px; height: 40px; margin-top: 16px">
+<p style="margin: 0; flex: 1; min-width: 0; "></p>
+<dc-import name="ButtonMain" placed="yes" label="Build video" hint-size="120px,40px"></dc-import>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1366, "height": 768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

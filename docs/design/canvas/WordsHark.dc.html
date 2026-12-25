@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Words, Hark! The Herald Angels Sing</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="hymn.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prata&amp;family=Figtree:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="hymn" style="width: 100%; height: {{ height }}; background: var(--background); font-family: var(--font-body); font-size: var(--body); line-height: 24px; color: var(--foreground); overflow: hidden">
+<div aria-hidden="true" style="position: absolute; width: 0; height: 0; overflow: hidden"><sc-if value="{{ alone }}" hint-placeholder-val="{{ false }}"><dc-import name="Style" apply="{{ true }}" hint-size="0px,0px"></dc-import></sc-if></div>
+<div style="display: flex; flex-direction: column; gap: 24px; margin-top: {{ scroll }}; padding: 16px 0">
+<p style="margin: -4px 0; padding: 4px 16px; background: {{ b1 }}; box-shadow: {{ s1 }}"><span style="background: {{ k1 }}; color: {{ c1 }}">[{{ t1 }}]</span><span style="color: var(--foreground-muted)"></span><br>Hark! The herald angels sing,<br>"Glory to the newborn King;<br>Peace on earth, and mercy mild,<br>God and sinners reconciled!"<br>Joyful, all ye nations, rise,<br>Join the triumph of the skies;<br>With th'angelic host proclaim,<br>"Christ is born in Bethlehem!"</p>
+<p style="margin: -4px 0; padding: 4px 16px; background: {{ b2 }}; box-shadow: {{ s2 }}"><span style="background: {{ k2 }}; color: {{ c2 }}">[{{ t2 }}]</span><span style="color: var(--foreground-muted)"> refrain</span><br>Hark! the herald angels sing,<br>"Glory to the newborn King!"</p>
+<p style="margin: -4px 0; padding: 4px 16px; background: {{ b3 }}; box-shadow: {{ s3 }}"><span style="background: {{ k3 }}; color: {{ c3 }}">[{{ t3 }}]</span><span style="color: var(--foreground-muted)"></span><br>Christ, by highest heav'n adored;<br>Christ, the everlasting Lord;<br>Late in time behold Him come,<br>Offspring of the Virgin's womb.<br>Veiled in flesh the Godhead see;<br>Hail th'incarnate Deity,<br>Pleased as man with man to dwell,<br>Jesus, our Emmanuel.</p>
+<p style="margin: -4px 0; padding: 4px 16px; background: {{ b4 }}; box-shadow: {{ s4 }}"><span style="background: {{ k4 }}; color: {{ c4 }}">[{{ t4 }}]</span><span style="color: var(--foreground-muted)"> refrain</span><br>Hark! the herald angels sing,<br>"Glory to the newborn King!"</p>
+<p style="margin: -4px 0; padding: 4px 16px; background: {{ b5 }}; box-shadow: {{ s5 }}"><span style="background: {{ k5 }}; color: {{ c5 }}">[{{ t5 }}]</span><span style="color: var(--foreground-muted)"></span><br>Hail the heav'nly Prince of Peace!<br>Hail the Sun of Righteousness!<br>Light and life to all He brings,<br>Ris'n with healing in His wings.<br>Mild He lays His glory by,<br>Born that man no more may die,<br>Born to raise the sons of earth,<br>Born to give them second birth.</p>
+<p style="margin: -4px 0; padding: 4px 16px; background: {{ b6 }}; box-shadow: {{ s6 }}"><span style="background: {{ k6 }}; color: {{ c6 }}">[{{ t6 }}]</span><span style="color: var(--foreground-muted)"> refrain</span><br>Hark! the herald angels sing,<br>"Glory to the newborn King!"</p>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 428, "height": 1140}}'>
+class Component extends DCLogic {
+renderVals() {
+const p = this.props;
+const times = ["0:14", "0:52", "1:02.5", "1:41", "1:51", "2:29.5"];
+const current = Number(p.verse ?? 0), timed = Number(p.timed ?? times.length), wrong = Number(p.wrong ?? 0);
+const vals = { alone: !p.placed, scroll: p.scroll ?? '0px', height: p.placed ? p.height ?? '440px' : '1140px' };
+times.forEach((t, i) => {
+const n = i + 1;
+vals['t' + n] = wrong === n ? p.wrongTime : n > timed ? '?' : t;
+vals['b' + n] = current === n ? 'var(--surface)' : 'transparent';
+vals['s' + n] = current === n ? 'inset 0 1px 0 var(--primary), inset 0 -1px 0 var(--primary)' : 'none';
+vals['k' + n] = wrong === n ? 'var(--foreground)' : 'transparent';
+vals['c' + n] = wrong === n ? 'var(--background)' : 'var(--foreground-muted)';
+});
+return vals;
+}
+}
+</script>
+</body>
+</html>

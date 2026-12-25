@@ -114,3 +114,5 @@ Run the CLI from the clone: `uv run hymnboard "hymns/<folder>" --preview 60+15`;
 
 `hymns/`, `input/` (the user's source recordings; never touch either) and all media are gitignored; scratch renders go
 outside the repo.
+
+Unfinished work and the page design: start with docs/next-steps.md.

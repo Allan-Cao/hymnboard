@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Schola: type and colours</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="looks.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:"TeX Gyre Schola";src:url(/_blob/fda7e821303c3b1258181b8099973212) format("opentype");font-weight:400}
+@font-face{font-family:"TeX Gyre Schola";src:url(/_blob/37d3a156d1bc88dc99661dbf23357c51) format("opentype");font-weight:700}
+</style>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div ref="{{ sheet }}" data-look="schola" style="display: {{ display }}; width: 1366px; height: 420px; box-sizing: border-box; padding: 32px 24px; grid-template-columns: 456px minmax(0, 1fr); gap: 30px; background: var(--page); font-family: var(--face); font-size: var(--text); line-height: 1.4; color: var(--ink)">
+<div style="display: grid; grid-template-columns: 165px minmax(0, 1fr); align-content: start; align-items: baseline; row-gap: 20px">
+<p style="margin: 0; color: var(--muted)">Typeface</p><div><p data-token="--face" data-from="fontFamily" style="margin: 0; font-size: 32px; line-height: 1.2; font-family: 'TeX Gyre Schola', 'Century Schoolbook', serif">TeX Gyre Schola</p><p style="margin: 4px 0 0; color: var(--muted)">GUST Font License</p></div>
+<p style="margin: 0; color: var(--muted)">Title</p><p data-token="--title" data-from="fontSize" style="margin: 0; font-size: 25px; line-height: 1.4">Allein Gott in der Höh</p>
+<p style="margin: 0; color: var(--muted)">Words, field values</p><p data-token="--words --leading" data-from="fontSize lineHeight" style="margin: 0; font-size: 16px; line-height: 24px">Angels we have heard on high,<br>Sweetly singing o'er the plains,</p>
+<p style="margin: 0; color: var(--muted)">Labels, buttons</p><p data-token="--text" data-from="fontSize" style="margin: 0; font-size: 15px; line-height: 1.4">Subtitle, Back 5 s, 6 of 8 need times</p>
+<p style="margin: 0; color: var(--muted)">Main button</p><p data-token="--strong" data-from="fontWeight" style="margin: 0; font-weight: 700">Build video</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-content: start; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 6px"><div data-token="--page" data-from="backgroundColor" style="height: 60px; background-color: #ffffff; border: 1px solid var(--edge)"></div><p style="margin: 0">Page</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div data-token="--field" data-from="backgroundColor" style="height: 60px; background-color: #ffffff; border: 1px solid var(--edge)"></div><p style="margin: 0">Text areas</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div data-token="--stage" data-from="backgroundColor" style="height: 60px; background-color: #ececec; border: 1px solid var(--edge)"></div><p style="margin: 0">Behind the slide</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div data-token="--ink" data-from="backgroundColor" style="height: 60px; background-color: #141414; border: 1px solid var(--edge)"></div><p style="margin: 0">Text</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div data-token="--muted" data-from="backgroundColor" style="height: 60px; background-color: #575757; border: 1px solid var(--edge)"></div><p style="margin: 0">Quiet text</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div data-token="--line" data-from="backgroundColor" style="height: 60px; background-color: #d4d4d4; border: 1px solid var(--edge)"></div><p style="margin: 0">Rules</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div data-token="--edge" data-from="backgroundColor" style="height: 60px; background-color: #8a8a8a; border: 1px solid var(--edge)"></div><p style="margin: 0">Edges of controls</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div data-token="--tint" data-from="backgroundColor" style="height: 60px; background-color: #f0f0f0; border: 1px solid var(--edge)"></div><p style="margin: 0">Current verse</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div data-token="--time" data-from="backgroundColor" style="height: 60px; background-color: #b3121f; border: 1px solid var(--edge)"></div><p style="margin: 0">Times</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div data-token="--mark" data-from="backgroundColor" style="height: 60px; background-color: #b3121f; border: 1px solid var(--edge)"></div><p style="margin: 0">Verse marks</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div data-token="--wave" data-from="backgroundColor" style="height: 60px; background-color: #929292; border: 1px solid var(--edge)"></div><p style="margin: 0">Waveform</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div data-token="--played" data-from="backgroundColor" style="height: 60px; background-color: #333333; border: 1px solid var(--edge)"></div><p style="margin: 0">Waveform, played</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div data-token="--action" data-from="backgroundColor" style="height: 60px; background-color: #141414; border: 1px solid var(--edge)"></div><p style="margin: 0">Main button</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div data-token="--on-action" data-from="backgroundColor" style="height: 60px; background-color: #ffffff; border: 1px solid var(--edge)"></div><p style="margin: 0">Text on main button</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div data-token="--error" data-from="backgroundColor" style="height: 60px; background-color: #b3121f; border: 1px solid var(--edge)"></div><p style="margin: 0">Errors</p></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1366, "height": 420}}'>
+class Component extends DCLogic {
+componentDidMount() { this.apply(); }
+componentDidUpdate() { this.apply(); }
+apply() {
+if (!this.el) return;
+const up = this.props.apply ? this.el.parentElement.closest('[data-look]') || document.documentElement : this.el;
+this.el.querySelectorAll('[data-token]').forEach((el) => {
+const style = getComputedStyle(el), from = el.dataset.from.split(' ');
+el.dataset.token.split(' ').forEach((token, i) => up.style.setProperty(token, style[from[i]]));
+});
+}
+renderVals() { return { sheet: (el) => { this.el = el; }, display: this.props.apply ? 'none' : 'grid' }; }
+}
+</script>
+</body>
+</html>

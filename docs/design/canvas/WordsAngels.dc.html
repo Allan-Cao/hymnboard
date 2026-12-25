@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Words, Angels We Have Heard on High</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="hymn.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prata&amp;family=Figtree:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="hymn" style="width: 100%; height: {{ height }}; background: var(--background); font-family: var(--font-body); font-size: var(--body); line-height: 24px; color: var(--foreground); overflow: hidden">
+<div aria-hidden="true" style="position: absolute; width: 0; height: 0; overflow: hidden"><sc-if value="{{ alone }}" hint-placeholder-val="{{ false }}"><dc-import name="Style" apply="{{ true }}" hint-size="0px,0px"></dc-import></sc-if></div>
+<div style="display: flex; flex-direction: column; gap: 24px; margin-top: {{ scroll }}; padding: 16px 0">
+<p style="margin: -4px 0; padding: 4px 16px; background: {{ b1 }}; box-shadow: {{ s1 }}"><span style="background: {{ k1 }}; color: {{ c1 }}">[{{ t1 }}]</span><span style="color: var(--foreground-muted)"></span><br>Angels we have heard on high,<br>Sweetly singing o'er the plains,<br>And the mountains in reply echoing their joyous strains.</p>
+<p style="margin: -4px 0; padding: 4px 16px; background: {{ b2 }}; box-shadow: {{ s2 }}"><span style="background: {{ k2 }}; color: {{ c2 }}">[{{ t2 }}]</span><span style="color: var(--foreground-muted)"> refrain</span><br>Gloria, in excelsis Deo!<br>Gloria, in excelsis Deo!</p>
+<p style="margin: -4px 0; padding: 4px 16px; background: {{ b3 }}; box-shadow: {{ s3 }}"><span style="background: {{ k3 }}; color: {{ c3 }}">[{{ t3 }}]</span><span style="color: var(--foreground-muted)"></span><br>Shepherds, why this jubilee?<br>Why your joyous strains prolong?<br>What the glad, some tidings be which inspire your heav'nly song?</p>
+<p style="margin: -4px 0; padding: 4px 16px; background: {{ b4 }}; box-shadow: {{ s4 }}"><span style="background: {{ k4 }}; color: {{ c4 }}">[{{ t4 }}]</span><span style="color: var(--foreground-muted)"> refrain</span><br>Gloria, in excelsis Deo!<br>Gloria, in excelsis Deo!</p>
+<p style="margin: -4px 0; padding: 4px 16px; background: {{ b5 }}; box-shadow: {{ s5 }}"><span style="background: {{ k5 }}; color: {{ c5 }}">[{{ t5 }}]</span><span style="color: var(--foreground-muted)"></span><br>Come to Bethlehem and see him whose birth the angels sing;<br>Come, adore on bended knee,<br>Christ the Lord, the new-born King.</p>
+<p style="margin: -4px 0; padding: 4px 16px; background: {{ b6 }}; box-shadow: {{ s6 }}"><span style="background: {{ k6 }}; color: {{ c6 }}">[{{ t6 }}]</span><span style="color: var(--foreground-muted)"> refrain</span><br>Gloria, in excelsis Deo!<br>Gloria, in excelsis Deo!</p>
+<p style="margin: -4px 0; padding: 4px 16px; background: {{ b7 }}; box-shadow: {{ s7 }}"><span style="background: {{ k7 }}; color: {{ c7 }}">[{{ t7 }}]</span><span style="color: var(--foreground-muted)"></span><br>See him in a manger laid,<br>Jesus, Lord of heav'n and earth!<br>Mary, Joseph, lend your aid,<br>Sing with us our Saviour's birth.</p>
+<p style="margin: -4px 0; padding: 4px 16px; background: {{ b8 }}; box-shadow: {{ s8 }}"><span style="background: {{ k8 }}; color: {{ c8 }}">[{{ t8 }}]</span><span style="color: var(--foreground-muted)"> refrain</span><br>Gloria, in excelsis Deo!<br>Gloria, in excelsis Deo!</p>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 428, "height": 940}}'>
+class Component extends DCLogic {
+renderVals() {
+const p = this.props;
+const times = ["0:14", "0:29", "0:54", "1:09", "1:35", "1:51", "2:16", "2:33"];
+const current = Number(p.verse ?? 0), timed = Number(p.timed ?? times.length), wrong = Number(p.wrong ?? 0);
+const vals = { alone: !p.placed, scroll: p.scroll ?? '0px', height: p.placed ? p.height ?? '440px' : '940px' };
+times.forEach((t, i) => {
+const n = i + 1;
+vals['t' + n] = wrong === n ? p.wrongTime : n > timed ? '?' : t;
+vals['b' + n] = current === n ? 'var(--surface)' : 'transparent';
+vals['s' + n] = current === n ? 'inset 0 1px 0 var(--primary), inset 0 -1px 0 var(--primary)' : 'none';
+vals['k' + n] = wrong === n ? 'var(--foreground)' : 'transparent';
+vals['c' + n] = wrong === n ? 'var(--background)' : 'var(--foreground-muted)';
+});
+return vals;
+}
+}
+</script>
+</body>
+</html>

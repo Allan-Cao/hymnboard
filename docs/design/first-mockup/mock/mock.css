@@ -1,0 +1,5 @@
+/* The switcher, not part of the design. */
+#mock { position: fixed; inset: 0 0 auto; height: 34px; display: flex; gap: 8px; align-items: center; padding: 0 10px; background: #000; color: #ddd; font: 12px monospace; }
+#mock select { font: inherit; color: #fff; background: #333; border: 0; height: 22px; }
+#mock span { margin-left: auto; }
+#mock ~ #page { --height: calc(100dvh - 34px); margin-top: 34px; }

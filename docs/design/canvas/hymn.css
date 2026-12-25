@@ -1,0 +1,26 @@
+/* Starting values. The Type and colours sheet (Style.dc.html) overrides them. */
+:root {
+  --font-heading: Prata, serif;
+  --font-body: Figtree, sans-serif;
+  --h1: 36px;
+  --h2: 28px;
+  --h3: 22px;
+  --body: 16px;
+  --caption: 13px;
+  --background: #F7F5F1;
+  --surface: #E4DFD6;
+  --border: #D0D6D3;
+  --accent: #A88656;
+  --foreground-muted: #536058;
+  --primary: #2A4A3A;
+  --foreground: #1C2E25;
+}
+.hymn, .hymn *, .hymn *::before, .hymn *::after { box-sizing: border-box; }
+.hymn { font-synthesis: none; }
+.hymn button, .hymn select { cursor: pointer; }
+.hymn button:disabled { cursor: default; }
+.hymn ::placeholder { color: var(--foreground-muted); opacity: 1; }
+.hymn :focus-visible { outline: 2px solid var(--foreground) !important; outline-offset: 2px; }
+.hymn a:focus-visible, .hymn [role="tab"]:focus-visible { outline-offset: 4px; }
+.hymn input:focus-visible, .hymn select:focus-visible { outline: none !important; box-shadow: inset 0 -3px 0 var(--foreground) !important; }
+.hymn [role="alert"] :focus-visible { outline-color: var(--background) !important; }

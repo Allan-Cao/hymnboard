@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Video settings</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="hymn.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prata&amp;family=Figtree:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="hymn" style="width: 100%; height: 312px; background: var(--background); font-family: var(--font-body); font-size: var(--body); line-height: 24px; color: var(--foreground); padding: 8px 16px 16px; display: flex; flex-direction: column">
+<div aria-hidden="true" style="position: absolute; width: 0; height: 0; overflow: hidden"><sc-if value="{{ alone }}" hint-placeholder-val="{{ false }}"><dc-import name="Style" apply="{{ true }}" hint-size="0px,0px"></dc-import></sc-if></div>
+<div style="display: grid; grid-template-columns: 112px auto minmax(0, 1fr); column-gap: 16px; align-items: center; height: 48px"><span style="padding-bottom: 2px">Preview</span><div style="display: flex; gap: 20px"><button type="button" style="height: 36px; padding: 0; border-width: 0 0 2px; border-style: solid; border-color: {{ landscapeLine }}; border-radius: 0; background: transparent; font-family: var(--font-body); font-size: var(--body); line-height: 24px; font-weight: {{ landscapeWeight }}; color: {{ landscapeColor }}" style-hover="color: var(--foreground)" style-active="border-color: var(--accent)">Landscape</button><button type="button" style="height: 36px; padding: 0; border-width: 0 0 2px; border-style: solid; border-color: {{ portraitLine }}; border-radius: 0; background: transparent; font-family: var(--font-body); font-size: var(--body); line-height: 24px; font-weight: {{ portraitWeight }}; color: {{ portraitColor }}" style-hover="color: var(--foreground)" style-active="border-color: var(--accent)">Portrait</button></div></div>
+<div style="display: grid; grid-template-columns: 112px 136px minmax(0, 1fr); column-gap: 16px; align-items: center; height: 48px"><label for="blur">Blur</label><input id="blur" placeholder="14 (theme)" style="display: block; width: 100%; height: 36px; padding: 0px 0 0; border-width: 0 0 1px; border-style: solid; border-color: var(--foreground-muted); border-radius: 0; background: transparent; font-family: var(--font-body); font-size: var(--body); font-weight: 400; line-height: 24px; color: var(--foreground); text-overflow: ellipsis" style-hover="border-color: var(--primary); box-shadow: inset 0 -1px 0 var(--primary)"><span style="font-size: var(--caption); line-height: 18px; color: var(--foreground-muted)">0 for none</span></div>
+<div style="display: grid; grid-template-columns: 112px 136px minmax(0, 1fr); column-gap: 16px; align-items: center; height: 48px"><label for="dim">Darken</label><input id="dim" placeholder="0.2 (theme)" style="display: block; width: 100%; height: 36px; padding: 0px 0 0; border-width: 0 0 1px; border-style: solid; border-color: var(--foreground-muted); border-radius: 0; background: transparent; font-family: var(--font-body); font-size: var(--body); font-weight: 400; line-height: 24px; color: var(--foreground); text-overflow: ellipsis" style-hover="border-color: var(--primary); box-shadow: inset 0 -1px 0 var(--primary)"><span style="font-size: var(--caption); line-height: 18px; color: var(--foreground-muted)">0 to 1</span></div>
+<div style="display: grid; grid-template-columns: 112px 136px minmax(0, 1fr); column-gap: 16px; align-items: center; height: 48px"><label for="style">Lyrics</label><div style="position: relative"><select id="style" style="display: block; width: 100%; height: 36px; padding: 0px 0 0; border-width: 0 0 1px; border-style: solid; border-color: var(--foreground-muted); border-radius: 0; background: transparent; font-family: var(--font-body); font-size: var(--body); font-weight: 400; line-height: 24px; color: var(--foreground-muted); text-overflow: ellipsis; appearance: none" style-hover="border-color: var(--primary); box-shadow: inset 0 -1px 0 var(--primary)"><option>Band (theme)</option><option>Band</option><option>Shadow</option></select><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position: absolute; right: 0; bottom: 8px; fill: none; stroke: var(--foreground-muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none"><path d="M6 9l6 6 6-6"></path></svg></div></div>
+<div style="display: grid; grid-template-columns: 112px 136px minmax(0, 1fr); column-gap: 16px; align-items: center; height: 48px"><label for="crop">Crop {{ shape }}</label><input id="crop" placeholder="Whole picture" style="display: block; width: 100%; height: 36px; padding: 0px 0 0; border-width: 0 0 1px; border-style: solid; border-color: var(--foreground-muted); border-radius: 0; background: transparent; font-family: var(--font-body); font-size: var(--body); font-weight: 400; line-height: 24px; color: var(--foreground); text-overflow: ellipsis" style-hover="border-color: var(--primary); box-shadow: inset 0 -1px 0 var(--primary)"><span style="font-size: var(--caption); line-height: 18px; color: var(--foreground-muted)">x, y, width, height</span></div>
+<div style="display: grid; grid-template-columns: 112px 136px minmax(0, 1fr); column-gap: 16px; align-items: center; height: 48px"><label for="offset">Clip offset</label><input id="offset" placeholder="Automatic" style="display: block; width: 100%; height: 36px; padding: 0px 0 0; border-width: 0 0 1px; border-style: solid; border-color: var(--foreground-muted); border-radius: 0; background: transparent; font-family: var(--font-body); font-size: var(--body); font-weight: 400; line-height: 24px; color: var(--foreground); text-overflow: ellipsis; box-shadow: {{ focused }}" style-hover="border-color: var(--primary); box-shadow: inset 0 -1px 0 var(--primary)"><span style="font-size: var(--caption); line-height: 18px; color: var(--foreground-muted)">seconds</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 428, "height": 312}}'>
+class Component extends DCLogic {
+renderVals() {
+const p = this.props;
+const here = p.shape ?? 'landscape';
+const chosen = (id) => ({ [id + 'On']: here === id, [id + 'Line']: here === id ? 'var(--primary)' : 'transparent', [id + 'Color']: here === id ? 'var(--foreground)' : 'var(--foreground-muted)', [id + 'Weight']: here === id ? '500' : '400' });
+return { alone: !p.placed, ...chosen('landscape'), ...chosen('portrait'), shape: here, focused: p.focus === 'offset' ? 'inset 0 -3px 0 var(--foreground)' : 'none' };
+}
+}
+</script>
+</body>
+</html>
