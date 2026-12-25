@@ -14,8 +14,10 @@ theme and looks for a clip. Without one, it draws each slide as a PNG and has ff
 lines the clip up with the recording, `lyrics.py` writes the words as a subtitle file, and `video.py` runs ffmpeg to
 blur the clip and burn them in.
 
-`web.py` is a server for a browser page that isn't written yet; `uv run hymnboard` on its own starts it. It edits
-`slides.txt`, draws previews with the same code as the real build, and builds by running `python -m hymnboard` as a
+`uv run hymnboard` starts `web.py` and opens the page in `hymnboard/page/`. Mithril draws the controls and
+wavesurfer.js draws the recording. Both libraries and the fonts are served locally. There is no frontend build step.
+
+The server edits `slides.txt`, draws previews with the same code as the real build, and builds by running `python -m hymnboard` as a
 separate process, so that stopping a build also stops ffmpeg. Its API is described at the top of the file. It listens on
 this computer only and refuses requests from other sites.
 

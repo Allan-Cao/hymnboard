@@ -13,7 +13,39 @@ cd hymnboard
 uv sync
 ```
 
-## Make a video
+## Make a video in your browser
+
+Run `uv run hymnboard` in the project folder. Keep the terminal open while you work. Everything stays on this computer.
+
+1. Choose **New hymn**, enter the title and choose a theme. Paste the words with a blank line between verses.
+   Leave them empty for a title slide only.
+2. Choose the recording, add a phone clip if you have one, then choose **Create hymn**.
+3. Press **Space** to play or pause. Press **M** as each verse or refrain starts. Edits save automatically.
+4. Choose **Build video**. When it finishes, **Open folder** shows the videos. Copy the title and description from **YouTube**.
+
+Click the waveform to seek, or use **←** and **→** to skip five seconds. **Z** undoes the last mark.
+Drag a mark to correct it, or focus it and use the arrow keys to adjust by 0.1 seconds. Hold **Shift** for
+one-second steps. Press **Esc** to leave the words editor and use playback shortcuts again.
+
+For an app menu shortcut, save this as `~/.local/share/applications/hymnboard.desktop`. Replace the example path
+with the full path to your project folder.
+
+```ini
+[Desktop Entry]
+Type=Application
+Name=Hymnboard
+Exec="/home/you/hymnboard/.venv/bin/hymnboard"
+Terminal=true
+```
+
+## Make or share a theme
+
+`hymnal` is cream with dark red titles, `night` is dark blue-grey, `frost` is pale grey with slate blue titles.
+
+To make one, copy `themes/hymnal` to `themes/<name>` and edit its `theme.toml`; [docs/themes.md](docs/themes.md) lists
+what can go in it. To share one, send the folder. To use one you were sent, put it in `themes/`.
+
+## Make a video from the command line
 
 ```
 uv run hymnboard input/recording.wav input/clip.mp4   # the clip is optional
@@ -67,13 +99,7 @@ With a clip, these can go below `theme:` in `slides.txt`, for example `dim: 0.3`
 | `offset` | automatic | seconds into the clip at which the recording starts; set it if syncing fails |
 | `drift` | 0 | only with `offset`: how much faster the camera's clock runs, in parts per million |
 
-## Themes
-
-`hymnal` is cream with dark red titles, `night` is dark blue-grey, `frost` is pale grey with slate blue titles.
-
-To make one, copy `themes/hymnal` to `themes/<name>` and edit its `theme.toml`; [docs/themes.md](docs/themes.md) lists
-what can go in it. To share one, send the folder. To use one you were sent, put it in `themes/`.
-
 ## Licence
 
-The code is [MIT](LICENSE). The fonts are under the SIL Open Font License, in each theme's `OFL.txt`.
+The code is [MIT](LICENSE). The fonts include their SIL Open Font Licences. See [vendor](hymnboard/page/vendor)
+for the Mithril and wavesurfer.js licences.
