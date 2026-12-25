@@ -150,8 +150,9 @@ def verse_slide(page, theme):
 
 
 def intro_photo(folder, theme):
-    """The intro's background picture: a photo in the hymn folder, else the theme's background.jpg / png / webp."""
-    files = [*sorted(folder.iterdir()), *sorted(theme.folder.glob("background.*"))]
+    """The intro's background picture: a photo in the hymn folder (None: no folder yet), else the theme's
+    background.jpg / png / webp."""
+    files = [*sorted(folder.iterdir() if folder else ()), *sorted(theme.folder.glob("background.*"))]
     return next((p for p in files if p.suffix.lower() in IMAGES), None)
 
 
