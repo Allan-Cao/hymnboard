@@ -16,15 +16,15 @@ uv sync
 ## Make a video
 
 ```
-uv run hymn.py input/recording.wav input/clip.mp4   # the clip is optional
+uv run hymn input/recording.wav input/clip.mp4   # the clip is optional
 ```
 
 This asks for a title, subtitle and theme, then creates `hymns/<Title>/`. Fill in `slides.txt` there and build:
 
 ```
-uv run hymn.py                                      # pick a hymn that has no video yet
-uv run hymn.py "hymns/<Title>"                      # build or rebuild this one
-uv run hymn.py "hymns/<Title>" --preview 1:00+15    # with a clip: only 15 s from 1:00, to check it first
+uv run hymn                                      # pick a hymn that has no video yet
+uv run hymn "hymns/<Title>"                      # build or rebuild this one
+uv run hymn "hymns/<Title>" --preview 1:00+15    # with a clip: only 15 s from 1:00, to check it first
 ```
 
 The videos land in the hymn's folder, with a title and description to paste in `youtube.txt`. With a clip,
