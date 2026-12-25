@@ -42,6 +42,8 @@ PREVIEW = "preview"  # --preview output name; these don't count as built
 PREVIEWS = {f"{PREVIEW}.mkv", f"{PREVIEW} (portrait).mkv"}
 PREVIEW_LENGTH = 15.0  # s
 CROP_KEYS = {"landscape": "crop", "portrait": "crop_portrait"}
+MARKER = re.compile(r"^\[(.+?)\]([^\n]*)$", re.M)  # slides.txt: "[m:ss]" or "[m:ss] refrain", on its own line
+HEADER = re.compile(r"^(\w+):[ \t]*(.*?)[ \t]*$", re.M)  # "key: value" lines above the first marker
 TEMPLATE = """\
 title: {title}
 subtitle: {subtitle}
@@ -157,14 +159,19 @@ def seconds(t):
 
 
 def parse(folder):
-    """Return (meta dict, [(start_seconds, slide_text), ...], refrains) from slides.txt.
+    """parse_text() of the folder's slides.txt."""
+    return parse_text((folder / "slides.txt").read_text(encoding="utf-8-sig"), folder)
+
+
+def parse_text(text, folder):
+    """Return (meta dict, [(start_seconds, slide_text), ...], refrains) from the text of folder's slides.txt.
 
     start_seconds is None for a "[?]" marker: no time yet.
     refrains: per slide, whether its marker says "[m:ss] refrain"; None if no marker does (then refrains are
     detected from repeated text, themes.labels()). Any other word after a marker is an error.
     """
-    head, *rest = re.split(r"^\[(.+?)\]([^\n]*)$", (folder / "slides.txt").read_text(encoding="utf-8-sig"), flags=re.M)
-    meta = dict(re.findall(r"^(\w+):[ \t]*(.*?)[ \t]*$", head, flags=re.M))
+    head, *rest = MARKER.split(text)
+    meta = dict(HEADER.findall(head))
     if not meta.get("title"):
         sys.exit(f"'{folder}/slides.txt' needs a 'title:' line at the top, e.g. 'title: Hark! The Herald Angels Sing'")
     marks, words, bodies = rest[::3], [w.strip() for w in rest[1::3]], rest[2::3]
@@ -197,7 +204,7 @@ def youtube_text(meta, verses, theme):
 
 
 def create(audio, video=None, title=None, subtitle=None, theme=None):
-    """Set up a hymn folder; title / subtitle / theme not given are asked for."""
+    """Set up a hymn folder; title / subtitle / theme not given are asked for. Returns the folder."""
     if not audio.is_file() or audio.suffix.lower() not in AUDIO:
         sys.exit(f"Not an audio file ({', '.join(sorted(AUDIO))}): {audio}")
     if video and (not video.is_file() or video.suffix.lower() not in VIDEO):
@@ -232,6 +239,7 @@ def create(audio, video=None, title=None, subtitle=None, theme=None):
     print(f"\nCreated '{folder}/'. Edit '{folder}/slides.txt', then run `uv run hymn.py` to make the video.")
     if video:
         print(f"To check sync, framing and lyrics first: uv run hymn.py {shlex.quote(str(folder))} --preview 0:30+15")
+    return folder
 
 
 def probe_duration(path, stream="a:0"):
