@@ -16,14 +16,15 @@ from lyrics import (
     timestamp,
     write_ass,
 )
-from themes import LINE_HEIGHT, THEMES, VIDEO_COLORS, ass_scale, font_path
+from themes import LINE_HEIGHT, ass_scale, font_path, load_theme, theme_names
 
 META = {"title": "Hark! The Herald Angels Sing", "subtitle": "Mendelssohn"}
+REGULAR = font_path(load_theme("hymnal"))
 EVENT = re.compile(r"^Dialogue: (\d),([\d:.]+),([\d:.]+),(\w+),,0,0,0,,\{([^}]*)\}(.*)$", flags=re.M)
 
 
-def write(tmp_path, verses, duration=100.0, size=(1920, 1080), **kwargs):
-    write_ass(tmp_path / "x.ass", META, verses, duration, size, **kwargs)
+def write(tmp_path, verses, duration=100.0, size=(1920, 1080), theme="hymnal", **kwargs):
+    write_ass(tmp_path / "x.ass", META, verses, duration, size, load_theme(theme), **kwargs)
     return (tmp_path / "x.ass").read_text(encoding="utf-8")
 
 
@@ -36,11 +37,11 @@ def events(tmp_path, verses, duration=100.0, size=(1920, 1080), **kwargs):
 
 
 def verse_em(theme="hymnal", layout=LANDSCAPE, k=1.0):
-    return round(THEMES[theme].size * layout["scale"] * k)
+    return round(load_theme(theme).size * layout["scale"] * k)
 
 
 def ass_size(em, theme="hymnal", italic=False):
-    return em * ass_scale(font_path(THEMES[theme], italic))
+    return em * ass_scale(font_path(load_theme(theme), italic))
 
 
 def tagged(tmp_path, verses, **kwargs):
@@ -158,11 +159,11 @@ def test_sizes(tmp_path):
 
 def test_shrinks_or_wraps_long_lines(tmp_path):
     long = "Ein Wohlgefallen Gott an uns hat, nun ist groß Fried ohn Unterlaß"
-    size, lines = fit([long], 90, 1700, 900)
+    size, lines = fit([long], 90, 1700, 900, REGULAR)
     assert lines == ["Ein Wohlgefallen Gott an uns hat,", "nun ist groß Fried ohn Unterlaß"]
     assert size == 90
-    size, lines = fit(["Allein Gott in der Höh sei Ehr"], 90, 1000, 900)
-    assert len(lines) == 1 and 68 <= size < 90 and measure(lines[0], size) <= 1000
+    size, lines = fit(["Allein Gott in der Höh sei Ehr"], 90, 1000, 900, REGULAR)
+    assert len(lines) == 1 and 68 <= size < 90 and measure(lines[0], size, REGULAR) <= 1000
 
 
 def test_portrait_clear_of_shorts_ui(tmp_path):
@@ -228,12 +229,13 @@ def labels_of(text):
 
 
 def test_theme_font_and_video_colours(tmp_path):
-    for name, theme in THEMES.items():
+    for name in theme_names():
+        theme = load_theme(name)
         found = styles(write(tmp_path, [(0.0, "One")], theme=name))
         assert {s[1] for s in found.values()} == {theme.family}
-        assert found["Verse"][3] == ass_colour(VIDEO_COLORS.lyrics)  # light on dark whatever the theme
-        assert found["Title"][3] == found["Refrain"][3] == ass_colour(VIDEO_COLORS.accent)
-        assert found["Label"][3] == ass_colour(VIDEO_COLORS.label)
+        assert found["Verse"][3] == ass_colour("#EEE9DF")  # light on dark whatever the theme
+        assert found["Title"][3] == found["Refrain"][3] == ass_colour("#D9C9A8")
+        assert found["Label"][3] == ass_colour("#8E99A3")
         assert (found["Refrain"][8], found["Subtitle"][8], found["Verse"][8]) == ("-1", "-1", "0")  # italic
     assert ass_colour("#D9C9A8") == "&H00A8C9D9"
 

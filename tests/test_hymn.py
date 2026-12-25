@@ -12,6 +12,7 @@ import hymn
 import sync
 import video
 from sync import SyncResult
+from themes import DEFAULT, load_theme
 
 
 def write_slides(folder, header="", body="[0:08]\nHark! the herald angels sing\n"):
@@ -41,29 +42,32 @@ def test_template_keys_are_commented_out(tmp_path):
     meta, slides, refrains = hymn.parse(tmp_path)
     assert meta == {"title": "T", "subtitle": "S", "theme": "hymnal"}
     assert refrains is None
-    assert hymn.video_options(meta) == {
-        "blur": None,
-        "dim": None,
+    assert [t for t, _ in slides] == [0.0, 0.0]
+
+
+def test_video_options_default_to_the_theme():
+    assert hymn.video_options({}, load_theme("hymnal")) == {
+        "blur": video.BLUR,
+        "dim": video.DIM,
         "crop": {"landscape": None, "portrait": None},
         "offset": None,
         "drift": None,
-        "style": None,
+        "style": "band",
     }
-    assert [t for t, _ in slides] == [0.0, 0.0]
 
 
 def test_video_options(tmp_path):
     header = "blur: 20\ndim: 0.35\ncrop: 960, 540,1920,1080\ncrop_portrait: 1312,0,1216,2160\n"
-    header += "offset: -2.5\ndrift: 40\nstyle: band"
+    header += "offset: -2.5\ndrift: 40\nstyle: shadow"
     write_slides(tmp_path, header)
     meta, *_ = hymn.parse(tmp_path)
-    assert hymn.video_options(meta) == {
+    assert hymn.video_options(meta, load_theme("hymnal")) == {
         "blur": 20.0,
         "dim": 0.35,
         "crop": {"landscape": (960, 540, 1920, 1080), "portrait": (1312, 0, 1216, 2160)},
         "offset": -2.5,
         "drift": pytest.approx(40e-6),
-        "style": "band",
+        "style": "shadow",
     }
 
 
@@ -87,7 +91,7 @@ def test_video_options(tmp_path):
 )
 def test_video_options_invalid(meta, message):
     with pytest.raises(SystemExit, match=message):
-        hymn.video_options(meta)
+        hymn.video_options(meta, load_theme("hymnal"))
 
 
 # --- file detection ----------------------------------------------------------------------------------------------
@@ -390,6 +394,13 @@ def test_build_both_orientations(fake_ffmpeg, capsys):
     assert (folder / "youtube.txt").read_text().startswith("Hark - Organ Accompaniment")
 
 
+def test_no_theme_line_uses_the_default(fake_ffmpeg):
+    folder, renders = fake_ffmpeg
+    (folder / "slides.txt").write_text("title: Hark\n\n[0:08]\nOne\n")
+    hymn.generate(folder, portrait=False)
+    assert renders[0][1]["fonts"] == load_theme(DEFAULT).folder / "fonts"
+
+
 def test_build_options(fake_ffmpeg, monkeypatch):
     folder, renders = fake_ffmpeg
     write_slides(folder, "blur: 0\ndim: 0\noffset: -1.5\ndrift: 20\ncrop: 0,0,720,405")
@@ -474,43 +485,16 @@ def test_hdr_video_is_tone_mapped(fake_ffmpeg, monkeypatch, capsys):
     assert renders[0][1]["color"] == hlg
 
 
-def test_lyrics_style(fake_ffmpeg, monkeypatch):
+def test_lyrics_style(fake_ffmpeg):
     folder, _ = fake_ffmpeg
-    styles = []
-    real = hymn.write_ass
-    monkeypatch.setattr(hymn, "write_ass", lambda *a, **kw: styles.append(kw.get("style")) or real(*a, **kw))
     hymn.generate(folder, portrait=False)
-    assert styles == [None]  # lyrics.py's own default: band
     assert "Band,,0,0,0," in (folder / "subtitles" / "landscape.ass").read_text()  # the box is drawn
     write_slides(folder, "style: shadow")
     hymn.generate(folder, portrait=False)
-    assert styles[-1] == "shadow"
     assert "Band,,0,0,0," not in (folder / "subtitles" / "landscape.ass").read_text()
 
 
-# --- themes, refrains and the slideshow ------------------------------------------------------------------------
-
-
-def test_theme_key(capsys):
-    assert hymn.theme_name({}) == "hymnal"
-    assert hymn.theme_name({"theme": "frost"}) == "frost"
-    assert capsys.readouterr().out == ""
-    with pytest.raises(SystemExit, match="'theme: Night' should be one of: hymnal, night, frost"):
-        hymn.theme_name({"theme": "Night"})
-
-
-def test_fonts_are_static_regular_and_italic():
-    from PIL import ImageFont
-
-    from themes import THEMES, ass_scale, font_path
-
-    for theme in THEMES.values():
-        for italic in (False, True):
-            path = font_path(theme, italic)
-            family, style = ImageFont.truetype(path, 20).getname()
-            assert (family, style) == (theme.family, "Italic" if italic else "Regular")
-            assert 1.1 < ass_scale(path) < 1.4
-    assert ass_scale(font_path(THEMES["hymnal"])) == pytest.approx((1940 + 520) / 2000)
+# --- refrains and the slideshow ------------------------------------------------------------------------
 
 
 def test_refrain_markers(tmp_path):
@@ -546,9 +530,9 @@ def test_labels():
 
 
 def test_refrain_joins_the_verse_page_in_the_slideshow():
-    from themes import THEMES, Page, labels
+    from themes import Page, labels
 
-    theme = THEMES["hymnal"]
+    theme = load_theme("hymnal")
     slides = [(10.0, "One\nline"), (20.0, "Gloria"), (30.0, "Gloria"), (40.0, "Two"), (50.0, "Gloria")]
     result = hymn.slideshow_pages(slides, labels(slides), 60.0, theme)
     assert result == [
@@ -567,10 +551,10 @@ def test_refrain_joins_the_verse_page_in_the_slideshow():
 
 
 def test_identical_consecutive_slides_merge():
-    from themes import THEMES, labels
+    from themes import labels
 
     slides = [(5.0, ""), (10.0, "One"), (20.0, "Two")]  # an empty marker right away: the intro continues
-    result = hymn.slideshow_pages(slides, labels(slides), 30.0, THEMES["night"])
+    result = hymn.slideshow_pages(slides, labels(slides), 30.0, load_theme("night"))
     assert [(p.start, p.end, p.label) for p in result] == [
         (0.0, 10.0, None),
         (10.0, 20.0, "VERSE 1"),

@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Literal, NamedTuple
 
 from constants import FPS, MIN_CROP
-from themes import FONTS
 
 BLUR = 14.0  # gaussian sigma, in pixels of a 1080p frame (short side), for the picture: nobody must be recognisable
 DIM = 0.2  # darken the framed picture by this fraction (multiplicatively, toward black) so the lyrics stand out
@@ -157,12 +156,14 @@ def build_command(
     crop: Box | None = None,
     source_size: tuple[int, int] | None = None,
     color: dict[str, str] | None = None,
+    fonts: Path | None = None,
 ) -> list[str]:
     """ffmpeg argv: output time t (audio time start + t) shows the video at offset + (start + t) * (1 + drift).
 
     source_size is the video's display size after rotation (probed when omitted); crop is (x, y, w, h) in it.
     color is probe_color(video) (probed when omitted): an HDR source is tone-mapped to SDR first. Output is BT.709.
     dim darkens the framed picture (0 = unchanged, 1 = black), under the lyrics.
+    fonts is the folder with the font the ass file names (a theme's fonts/); without it, a system font is used.
     """
     size = output_size(orientation, height)
     frame = framing(source_size or probe_size(video), size, crop)
@@ -176,9 +177,9 @@ def build_command(
     if dim:
         graph += "," + darken(dim)
     if ass:  # the subtitles are in audio time: shift the clock to it while rendering them
-        subtitles = (
-            f"ass=filename={filter_escape(str(ass))}:fontsdir={filter_escape(str(FONTS))}"  # the themes' vendored fonts
-        )
+        subtitles = f"ass=filename={filter_escape(str(ass))}"
+        if fonts:
+            subtitles += f":fontsdir={filter_escape(str(fonts))}"
         graph += f",setpts=PTS+{start:.6f}/TB,{subtitles},setpts=PTS-{start:.6f}/TB"
     return [
         *["ffmpeg", "-y", "-loglevel", "warning", "-stats"],

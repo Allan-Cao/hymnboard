@@ -4,7 +4,7 @@ import subprocess
 import pytest
 
 from lyrics import write_ass
-from themes import FONTS
+from themes import load_theme
 from video import BT709, build_command, darken, filter_escape, framing, output_size, probe_color, probe_size
 
 UHD, PHONE = (3840, 2160), (720, 1280)
@@ -82,10 +82,10 @@ def test_graph_modes():
 def test_ass_path_escaping(tmp_path):
     ass = "/x/Allein Gott in der Höh, [1] it's.ass"
     assert filter_escape(ass) == "/x/Allein Gott in der Höh\\, \\[1\\] it\\\\\\'s.ass"
-    g = graph(build_command("v", "a", ass, "o", 0, 0, 10, start=3, source_size=PHONE, color=SDR))
-    fonts = filter_escape(str(FONTS))
+    g = graph(build_command("v", "a", ass, "o", 0, 0, 10, start=3, source_size=PHONE, color=SDR, fonts="/f: x"))
     assert g.endswith(
-        f",setpts=PTS+3.000000/TB,ass=filename={filter_escape(ass)}:fontsdir={fonts},setpts=PTS-3.000000/TB[v]"
+        f",setpts=PTS+3.000000/TB,ass=filename={filter_escape(ass)}:fontsdir={filter_escape('/f: x')}"
+        ",setpts=PTS-3.000000/TB[v]"
     )
 
 
@@ -144,10 +144,22 @@ def test_render(tmp_path, source, orientation, crop, size):
     w, h = source
     ffmpeg("-f", "lavfi", "-i", f"testsrc=s={w}x{h}:r=25:d=3", "-pix_fmt", "yuv420p", str(video))
     ffmpeg("-f", "lavfi", "-i", "sine=d=5:r=48000", "-ac", "2", "-c:a", "pcm_s32le", str(audio))
-    write_ass(ass, {"title": "Grüß Gott"}, [(1.0, "Höh {sei} Ehr")], 5.0, output_size(orientation))
+    theme = load_theme("hymnal")
+    write_ass(ass, {"title": "Grüß Gott"}, [(1.0, "Höh {sei} Ehr")], 5.0, output_size(orientation), theme)
     assert probe_size(video) == source
     cmd = build_command(
-        video, audio, ass, out, -0.5, 0.0, 5.0, start=1.0, length=2.0, orientation=orientation, crop=crop
+        video,
+        audio,
+        ass,
+        out,
+        -0.5,
+        0.0,
+        5.0,
+        start=1.0,
+        length=2.0,
+        orientation=orientation,
+        crop=crop,
+        fonts=theme.folder / "fonts",
     )
     subprocess.run(cmd, check=True)
     probe = ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(out)]

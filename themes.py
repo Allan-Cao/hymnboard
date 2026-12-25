@@ -1,12 +1,22 @@
-"""Slide themes: colours and the vendored font family (fonts/), plus refrain detection and the corner labels."""
+"""Slide themes: the folders in themes/ (colours, fonts, video and YouTube defaults), refrain detection and labels."""
 
+import math
+import re
 import struct
+import sys
+import tomllib
 from collections.abc import Callable
 from functools import cache
 from pathlib import Path
 from typing import NamedTuple
 
-FONTS = Path(__file__).parent / "fonts"  # static Regular + Italic TTFs (OFL), also passed to libass as fontsdir
+from PIL import ImageFont
+
+from constants import STYLES
+from video import BLUR, DIM
+
+THEMES = Path(__file__).resolve().parent / "themes"  # themes/<name>/theme.toml, fonts/, background.jpg (optional)
+DEFAULT = "hymnal"
 LINE_HEIGHT = 1.45  # line pitch, in font sizes (em)
 TITLE = 1.7  # title size, in lyrics sizes
 SUBTITLE = 0.8  # subtitle size, in lyrics sizes
@@ -14,35 +24,157 @@ LABEL = 26  # corner label size at 1080p (short side), px
 TRACKING = 0.12  # extra space between the label's capitals, in label sizes
 
 
+class Video(NamedTuple):
+    """A theme's [video] section: defaults for slides.txt's keys, and the lyric colours (light, over dimmed video)."""
+
+    blur: float = BLUR
+    dim: float = DIM
+    style: str = "band"
+    lyrics: str = "#EEE9DF"
+    accent: str = "#D9C9A8"
+    label: str = "#8E99A3"
+
+
+class Wording(NamedTuple):
+    """youtube.txt, with {title} {subtitle} {composer} {lyrics} to fill in."""
+
+    title: str
+    description: str
+
+
+YOUTUBE = {  # a recording with words / without
+    "hymn": Wording(
+        "{title} - Organ Accompaniment / Hymn / Lyrics",
+        "Organ Hymns for Congregational Singing\n{subtitle}\n\n{lyrics}",
+    ),
+    "piece": Wording("{title} - {composer}", "{title}\n{subtitle}"),
+}
+
+
 class Theme(NamedTuple):
+    folder: Path
+    family: str  # family name inside the font files (what libass matches)
     background: str
     lyrics: str
     accent: str  # title and refrains
     label: str  # the corner label
-    family: str  # family name inside the font files (what libass matches)
-    file: str  # fonts/<file>-Regular.ttf / -Italic.ttf
-    size: int  # lyrics font size (em, px) at 1920x1080
+    size: float  # lyrics font size (em, px) at 1920x1080
+    video: Video
+    youtube: dict[str, Wording]  # keys as YOUTUBE
 
 
-THEMES = {
-    "hymnal": Theme("#EEE7D8", "#1F1B16", "#9A2B22", "#6F665A", "Libre Caslon Text", "LibreCaslonText", 64),
-    "night": Theme("#1E2A33", "#EEE9DF", "#D9C9A8", "#8E99A3", "IM FELL English", "IMFellEnglish", 72),
-    "frost": Theme("#E7EBED", "#1B2127", "#2F4A63", "#66717B", "Crimson Pro", "CrimsonPro", 70),
+def _number(low, high=math.inf):
+    return lambda v: type(v) in (int, float) and math.isfinite(v) and low <= v <= high
+
+
+# theme.toml: key -> (is a value valid, what it should be, example), or a section's keys
+COLOUR = (lambda v: isinstance(v, str) and re.fullmatch("#[0-9A-Fa-f]{6}", v), "a #RRGGBB colour", '"#9A2B22"')
+TEXT = (lambda v: isinstance(v, str), "text in quotes", '"{title} - {composer}"')
+LOOK = {
+    **dict.fromkeys(["background", "lyrics", "accent", "label"], COLOUR),
+    "size": (_number(1), "a number of at least 1", "64"),
 }
-DEFAULT = "hymnal"
-VIDEO_COLORS = THEMES["night"]  # light on dark, for lyrics over (darkened) video whatever the theme
+KEYS = {
+    **LOOK,
+    "video": {
+        "blur": (_number(0), "a number of at least 0", "14"),
+        "dim": (_number(0, 1), "a number from 0 to 1", "0.2"),
+        "style": (lambda v: v in STYLES, f"one of: {', '.join(STYLES)}", '"band"'),
+        **dict.fromkeys(["lyrics", "accent", "label"], COLOUR),
+    },
+    "youtube": dict.fromkeys(YOUTUBE, dict.fromkeys(Wording._fields, TEXT)),
+}
+
+
+def _check(file, data, keys, section=""):
+    """Exits at the first key in data (theme.toml, or a section of it) that is unknown or has an invalid value."""
+    where = f"{file}: [{section}]" if section else f"{file}:"
+    for key, value in data.items():
+        if key not in keys:
+            sys.exit(f"{where} unknown key '{key}'; it should be one of: {', '.join(keys)}")
+        if isinstance(keys[key], dict):
+            name = f"{section}.{key}".lstrip(".")
+            if not isinstance(value, dict):
+                sys.exit(f"{where} '{key}' should be a section: a line [{name}] with its keys below it")
+            _check(file, value, keys[key], name)
+            continue
+        valid, what, example = keys[key]
+        if not valid(value):
+            sys.exit(f"{where} '{key} = {value!r}' should be {what}, e.g. {key} = {example}")
+
+
+def theme_names() -> list[str]:
+    return sorted(p.parent.name for p in THEMES.glob("*/theme.toml"))
+
+
+def load_theme(name: str) -> Theme:
+    """The theme in themes/<name>/, read from disk on every call; exits if there is none or it has a mistake."""
+    if name not in theme_names():
+        sys.exit(f"No theme '{name}' in '{THEMES}/'. 'theme:' should be one of: {', '.join(theme_names())}")
+    folder, file = THEMES / name, f"themes/{name}/theme.toml"
+    try:
+        data = tomllib.loads((folder / "theme.toml").read_text(encoding="utf-8-sig"))
+    except ValueError as e:  # TOML or utf-8
+        sys.exit(f'{file} can\'t be read: {e}. Lines should look like: accent = "#9A2B22"')
+    _check(file, data, KEYS)
+    for key, (_, what, example) in LOOK.items():
+        if key not in data:
+            sys.exit(f"{file}: '{key}' is missing; it should be {what}, e.g. {key} = {example}")
+    font.cache_clear()  # the files may have been replaced
+    ass_scale.cache_clear()
+    regular, italic = (_family(folder / "fonts" / f"{style}.ttf") for style in ("Regular", "Italic"))
+    if regular != italic:
+        sys.exit(f"themes/{name}/fonts/: Regular.ttf is '{regular}' but Italic.ttf is '{italic}'; use one font family")
+    youtube = data.get("youtube", {})
+    return Theme(
+        folder,
+        regular,
+        **{key: data[key] for key in LOOK},
+        video=Video(**data.get("video", {})),
+        youtube={form: wording._replace(**youtube.get(form, {})) for form, wording in YOUTUBE.items()},
+    )
 
 
 def font_path(theme: Theme, italic: bool = False) -> Path:
-    return FONTS / f"{theme.file}-{'Italic' if italic else 'Regular'}.ttf"
+    return theme.folder / "fonts" / f"{'Italic' if italic else 'Regular'}.ttf"
+
+
+@cache
+def font(path: Path, size: float) -> ImageFont.FreeTypeFont:
+    return ImageFont.truetype(path, size)
+
+
+def _tables(data):
+    """Table tag -> offset in a TrueType file."""
+    count = struct.unpack_from(">H", data, 4)[0]
+    return {data[12 + 16 * i : 16 + 16 * i]: struct.unpack_from(">I", data, 20 + 16 * i)[0] for i in range(count)}
+
+
+def _family(path):
+    """The font's family name (name ID 1, Windows): what libass matches, unlike PIL's getname() ("EB Garamond" for
+    EB Garamond Medium). Exits if the file is missing or not a font."""
+    if not path.is_file():
+        sys.exit(f"'{path}' is missing: a theme needs fonts/Regular.ttf and fonts/Italic.ttf")
+    try:
+        ImageFont.truetype(path, 20)
+        data = path.read_bytes()
+        table = _tables(data)[b"name"]
+        count, strings = struct.unpack_from(">HH", data, table + 2)
+        for i in range(count):
+            platform, _, _, name_id, length, offset = struct.unpack_from(">6H", data, table + 6 + 12 * i)
+            if (platform, name_id) == (3, 1):
+                start = table + strings + offset
+                return data[start : start + length].decode("utf-16-be")
+    except (OSError, KeyError, ValueError, struct.error):
+        pass
+    sys.exit(f"'{path}' is not a usable TrueType font (.ttf)")
 
 
 @cache
 def ass_scale(path: Path) -> float:
     """ASS font size per em for this font: libass sizes a font by its OS/2 usWinAscent + usWinDescent."""
     data = path.read_bytes()
-    count = struct.unpack_from(">H", data, 4)[0]
-    offsets = {data[12 + 16 * i : 16 + 16 * i]: struct.unpack_from(">I", data, 20 + 16 * i)[0] for i in range(count)}
+    offsets = _tables(data)
     units_per_em = struct.unpack_from(">H", data, offsets[b"head"] + 18)[0]
     ascent, descent = struct.unpack_from(">HH", data, offsets[b"OS/2"] + 74)
     return (ascent + descent) / units_per_em

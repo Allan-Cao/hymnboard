@@ -3,30 +3,12 @@
 Each verse is shown in pages of at most MAX_LINES lines; every line is its own event, so the line spacing is ours.
 """
 
-from functools import cache
 from math import ceil
 from pathlib import Path
-from typing import Literal
 
-from PIL import ImageFont
-
-from constants import FADE, SIZE
-from themes import (
-    DEFAULT,
-    LABEL,
-    LINE_HEIGHT,
-    SUBTITLE,
-    THEMES,
-    TITLE,
-    TRACKING,
-    VIDEO_COLORS,
-    ass_scale,
-    font_path,
-    pages,
-)
+from constants import FADE
+from themes import LABEL, LINE_HEIGHT, SUBTITLE, TITLE, TRACKING, Theme, ass_scale, font, font_path, pages
 from themes import labels as slide_labels
-
-Style = Literal["band", "shadow"]
 
 INTRO_ALONE = 8.0  # organ piece with no verses: show the title card this long
 INTRO_MIN = 1.0  # first verse later than this: show the title card until it starts
@@ -38,7 +20,7 @@ SHRINK = 0.75  # shrink a page to fit down to this fraction of its size; wrap li
 # Shorts/Reels UI (top ~12%, bottom ~20%, buttons bottom right), so its label is top left.
 LANDSCAPE = {"scale": 1.4, "y": 0.5, "margin": 0.06, "height": 0.84, "label": (3, 1 - 72 / 1920, 1 - 60 / 1080)}
 PORTRAIT = {"scale": 1.1, "y": 0.44, "margin": 0.075, "height": 0.6, "label": (7, 0.075, 0.13)}
-# per style at 1080p: outline and shadow (px), their colours (&HAABBGGRR, AA = transparency)
+# per constants.STYLES at 1080p: outline and shadow (px), their colours (&HAABBGGRR, AA = transparency)
 LOOKS = {
     "band": {"outline": 0, "shadow": 0, "outline_colour": "&HFF000000", "shadow_colour": "&HFF000000"},
     "shadow": {"outline": 1.5, "shadow": 3.0, "outline_colour": "&H50000000", "shadow_colour": "&H50000000"},
@@ -98,17 +80,12 @@ def ass_colour(hex_colour):
     return f"&H00{b}{g}{r}".upper()
 
 
-@cache
-def _font(path, size):
-    return ImageFont.truetype(path, size)
+def measure(line, size, path):
+    """Width of line in px at font size (em) size, in the font file path."""
+    return font(path, size).getlength(line)
 
 
-def measure(line, size, path=None):
-    """Width of line in px at font size (em) size, in the font file path (default: the default theme's Regular)."""
-    return _font(path or font_path(THEMES[DEFAULT]), size).getlength(line)
-
-
-def wrap(line, size, width, path=None):
+def wrap(line, size, width, path):
     """line as one or more lines that fit width at size, broken between words as evenly as possible."""
     words = line.split()
     if len(words) < 2 or measure(line, size, path) <= width:
@@ -118,7 +95,7 @@ def wrap(line, size, width, path=None):
     return wrap(a, size, width, path) + wrap(b, size, width, path)
 
 
-def fit(lines, size, width, height, path=None):
+def fit(lines, size, width, height, path):
     """(font size <= size, lines) that fit width x height, shrinking down to SHRINK, then wrapping long lines."""
     floor = size * SHRINK
     lines = [part for line in lines for part in wrap(line, floor, width, path)]
@@ -134,21 +111,22 @@ def write_ass(
     meta: dict[str, str],
     verses: list[tuple[float, str]],
     duration: float,
-    size: tuple[int, int] = SIZE,
-    style: Style = "band",
-    theme: str = DEFAULT,
+    size: tuple[int, int],
+    theme: Theme,
+    style: str | None = None,
     labels: list[tuple[str | None, bool]] | None = None,
 ) -> None:
     """Subtitles for the audio timeline in a size[0] x size[1] frame: the title card, then each verse until the next.
 
-    The theme gives the font (fonts/, ffmpeg's ass filter needs fontsdir=themes.FONTS) and the size ratios; the
-    colours are always VIDEO_COLORS (light on dark). labels: themes.labels() per verse (detected when omitted);
+    The theme gives the font (ffmpeg's ass filter needs its fonts/ as fontsdir), the size, the colours (theme.video,
+    light on dark) and the style unless given. labels: themes.labels() per verse (detected when omitted);
     a refrain is accent italic, and joins the verse before it on one page if that page has at most MAX_LINES lines.
     style "band": text on a translucent dark box; "shadow": text with a thin dark outline and drop shadow.
     """
+    style = style or theme.video.style
     if style not in LOOKS:
         raise ValueError(f"style must be one of {', '.join(LOOKS)}, not {style!r}")
-    look, colours, theme = LOOKS[style], VIDEO_COLORS, THEMES[theme]
+    look, colours = LOOKS[style], theme.video
     w, h = size
     layout = PORTRAIT if h > w else LANDSCAPE
     k = min(w, h) / 1080

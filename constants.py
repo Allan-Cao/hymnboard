@@ -3,4 +3,5 @@
 SIZE = W, H = 1920, 1080  # slideshow frame; the video's size is video.output_size()
 FPS = 30
 FADE = 0.5  # s: crossfade between slides / lyrics pages, finishing at the [m:ss] marker
+STYLES = "band", "shadow"  # lyrics over video: on a translucent dark box, or with an outline and shadow
 MIN_CROP = 64  # px: the smallest crop width/height

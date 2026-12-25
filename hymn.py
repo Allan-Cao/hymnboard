@@ -12,13 +12,26 @@ import sys
 from functools import cache
 from pathlib import Path
 
-from PIL import Image, ImageColor, ImageDraw, ImageFilter, ImageFont, ImageOps
+from PIL import Image, ImageColor, ImageDraw, ImageFilter, ImageOps
 
 import sync
-from constants import FADE, FPS, MIN_CROP, SIZE, H, W
-from lyrics import LOOKS, write_ass
-from themes import DEFAULT, LABEL, LINE_HEIGHT, SUBTITLE, THEMES, TITLE, TRACKING, Page, font_path, labels, pages
-from video import BLUR, DIM, HDR, framing, output_size, probe_color, probe_size, render
+from constants import FADE, FPS, MIN_CROP, SIZE, STYLES, H, W
+from lyrics import write_ass
+from themes import (
+    DEFAULT,
+    LABEL,
+    LINE_HEIGHT,
+    SUBTITLE,
+    TITLE,
+    TRACKING,
+    Page,
+    font,
+    font_path,
+    labels,
+    load_theme,
+    pages,
+)
+from video import HDR, framing, output_size, probe_color, probe_size, render
 
 HYMNS = Path(__file__).resolve().parent / "hymns"  # hymn folders live here (gitignored), wherever the CLI runs
 AUDIO = {".wav", ".flac", ".aiff", ".aif", ".mp3", ".m4a", ".ogg", ".opus"}
@@ -75,17 +88,12 @@ MIN_FIT = 0.8  # slideshow: a refrain joins its verse's page only if the page th
 TEXT_AREA = W * 0.86, H * 0.78  # the most a slide's text may fill: clear of the corner label
 
 
-@cache
-def font(theme, italic, size):
-    return ImageFont.truetype(font_path(theme, italic), size)
-
-
 def fitted(groups, theme, size, rows=None):
     """The largest size <= size (down to 24 px) at which groups [(lines, italic)] fit TEXT_AREA, rows lines high."""
     rows = rows or sum(len(lines) for lines, _ in groups)
     width, height = TEXT_AREA
     while size > 24 and (
-        max(font(theme, italic, size).getlength(line) for lines, italic in groups for line in lines) > width
+        max(font(font_path(theme, italic), size).getlength(line) for lines, italic in groups for line in lines) > width
         or rows * size * LINE_HEIGHT > height
     ):
         size -= 2
@@ -106,7 +114,7 @@ def draw_block(img, theme, groups, gap, band=None):
     for lines, italic, size, colour in groups:
         for line in lines:
             # baseline 0.3 em below the middle of the line's box: mixed-case text looks vertically centred
-            rows.append((line, font(theme, italic, size), colour, y + size * LINE_HEIGHT / 2 + size * 0.3))
+            rows.append((line, font(font_path(theme, italic), size), colour, y + size * LINE_HEIGHT / 2 + size * 0.3))
             y += size * LINE_HEIGHT
         y += gap
     draw = ImageDraw.Draw(img)
@@ -124,7 +132,7 @@ def draw_block(img, theme, groups, gap, band=None):
 
 def draw_label(img, theme, text):
     """The corner label: small capitals, letter-spaced, bottom right."""
-    f = font(theme, False, LABEL)
+    f = font(font_path(theme), LABEL)
     text = text.upper()
     x = W - 72 - sum(f.getlength(c) for c in text) - LABEL * TRACKING * (len(text) - 1)
     draw = ImageDraw.Draw(img)
@@ -162,12 +170,10 @@ def verse_slide(page, theme):
     return img
 
 
-def theme_name(meta):
-    """The slides.txt 'theme:' (default hymnal); exits if unknown."""
-    name = meta.get("theme") or DEFAULT
-    if name not in THEMES:
-        sys.exit(f"slides.txt: 'theme: {name}' should be one of: {', '.join(THEMES)}")
-    return name
+def intro_photo(folder, theme):
+    """The intro's background picture: a photo in the hymn folder, else the theme's background.jpg / png / webp."""
+    files = [*sorted(folder.iterdir()), *sorted(theme.folder.glob("background.*"))]
+    return next((p for p in files if p.suffix.lower() in IMAGES), None)
 
 
 def seconds(t):
@@ -193,14 +199,17 @@ def parse(folder):
     return meta, [(seconds(t), body.strip()) for t, body in zip(times, bodies, strict=True)], refrains
 
 
-def youtube_text(meta, verses):
-    """Suggested YouTube title (first line) and description."""
-    title, subtitle = meta["title"], meta.get("subtitle", "")
-    if verses:
-        description = "\n\n".join([f"Organ Hymns for Congregational Singing\n{subtitle}", *verses])
-        return f"{title} - Organ Accompaniment / Hymn / Lyrics\n\n{description}\n"
-    composer = re.sub(r"\s*\(.*", "", subtitle)  # "J. G. Walther (1684-1748)" -> "J. G. Walther"
-    return f"{title} - {composer}\n\n{title}\n{subtitle}\n"
+def youtube_text(meta, verses, theme):
+    """Suggested YouTube title (first line) and description, in the theme's wording."""
+    subtitle = meta.get("subtitle", "")
+    values = {
+        "title": meta["title"],
+        "subtitle": subtitle,
+        "composer": re.sub(r"\s*\(.*", "", subtitle),  # "J. G. Walther (1684-1748)" -> "J. G. Walther"
+        "lyrics": "\n\n".join(verses),
+    }
+    text = "{}\n\n{}\n".format(*theme.youtube["hymn" if verses else "piece"])
+    return re.sub(rf"\{{({'|'.join(values)})\}}", lambda m: values[m[1]], text)
 
 
 def create(audio, video=None, title=None, subtitle=None):
@@ -297,10 +306,10 @@ def media(folder):
     return tuple(found)
 
 
-def number(meta, key, low=None, high=None):
-    """slides.txt header value meta[key] as a float in [low, high], None if absent; exits if invalid."""
+def number(meta, key, low=None, high=None, default=None):
+    """slides.txt header value meta[key] as a float in [low, high], default if absent; exits if invalid."""
     if key not in meta:
-        return None
+        return default
     try:
         value = float(meta[key])
     except ValueError:
@@ -332,18 +341,18 @@ def box(meta, key):
     return x, y, w, h
 
 
-def video_options(meta):
-    """The optional video settings from a slides.txt header, validated. drift is a fraction (ppm / 1e6)."""
+def video_options(meta, theme):
+    """The video settings from a slides.txt header, validated, else the theme's. drift is a fraction (ppm / 1e6)."""
     options = {
-        "blur": number(meta, "blur", 0),
-        "dim": number(meta, "dim", 0, 1),
+        "blur": number(meta, "blur", 0, default=theme.video.blur),
+        "dim": number(meta, "dim", 0, 1, default=theme.video.dim),
         "crop": {orientation: box(meta, key) for orientation, key in CROP_KEYS.items()},
         "offset": number(meta, "offset"),
         "drift": number(meta, "drift", -1000, 1000),  # ppm; real clocks are within ~100 ppm
-        "style": meta.get("style"),  # None: lyrics.py's default
+        "style": meta.get("style", theme.video.style),
     }
-    if options["style"] is not None and options["style"] not in LOOKS:
-        sys.exit(f"slides.txt: 'style: {options['style']}' should be one of: {', '.join(LOOKS)}")
+    if options["style"] not in STYLES:
+        sys.exit(f"slides.txt: 'style: {options['style']}' should be one of: {', '.join(STYLES)}")
     if options["drift"] is not None:
         if options["offset"] is None:
             sys.exit("slides.txt: 'drift:' only applies together with a manual 'offset:'")
@@ -393,11 +402,11 @@ def coverage(start, end, offset, drift, video_length):
 
 
 def make_video(
-    folder, meta, slides, audio, video, duration, portrait=True, height=None, preview=None, theme=DEFAULT, tags=None
+    folder, meta, slides, audio, video, duration, theme, tags=None, portrait=True, height=None, preview=None
 ):
     """Render the blurred lyrics video(s) from the folder's video; returns the output paths."""
     require_ffmpeg(filters=("ass", "gblur"))
-    options = video_options(meta)
+    options = video_options(meta, theme)
     if options["offset"] is not None:
         offset, drift = options["offset"], options["drift"] or 0.0
         print(f"Sync from slides.txt: offset {offset:+.3f}s, drift {drift * 1e6:+.1f} ppm")
@@ -443,8 +452,7 @@ def make_video(
         except ValueError as e:
             sys.exit(f"slides.txt: '{CROP_KEYS[orientation]}': {e}")
         ass = subtitles / f"{orientation}.ass"
-        style = {} if options["style"] is None else {"style": options["style"]}
-        write_ass(ass, meta, slides, duration, size, theme=theme, labels=tags, **style)
+        write_ass(ass, meta, slides, duration, size, theme, options["style"], tags)
         out = folder / (f"{name}.mkv" if orientation == "landscape" else f"{name} (portrait).mkv")
         section = f", {start:.1f}-{end:.1f}s" if preview else ""
         print(f"\nRendering '{out}' ({size[0]}x{size[1]}{section})", flush=True)
@@ -456,8 +464,8 @@ def make_video(
             offset,
             drift,
             duration,
-            blur=BLUR if options["blur"] is None else options["blur"],
-            dim=DIM if options["dim"] is None else options["dim"],
+            blur=options["blur"],
+            dim=options["dim"],
             start=start,
             length=length,
             orientation=orientation,
@@ -465,6 +473,7 @@ def make_video(
             crop=crop,
             source_size=source,
             color=color,
+            fonts=font_path(theme).parent,
         )
         outputs.append(out)
     return outputs
@@ -514,14 +523,13 @@ def slideshow_command(images, spans, audio, duration, out):
     )
 
 
-def slideshow(folder, meta, slides, audio, duration, theme=DEFAULT, tags=None):
+def slideshow(folder, meta, slides, audio, duration, theme, tags=None):
     """Render the slides + audio video; returns its path. tags: themes.labels() per slide."""
-    theme = THEMES[theme]
     out = folder / "slides"
     out.mkdir(exist_ok=True)
     for old in out.glob("*.png"):
         old.unlink()
-    photo = next((p for p in sorted(folder.iterdir()) if p.suffix.lower() in IMAGES), None)
+    photo = intro_photo(folder, theme)
     images, spans, made = [], [], {}
     for page in slideshow_pages(slides, tags or labels(slides), duration, theme):
         look = (tuple(page.verse), tuple(page.refrain), page.label)
@@ -538,7 +546,7 @@ def slideshow(folder, meta, slides, audio, duration, theme=DEFAULT, tags=None):
 
 def generate(folder, portrait=True, height=None, preview=None):
     meta, slides, refrains = parse(folder)
-    theme = theme_name(meta)
+    theme = load_theme(meta.get("theme") or DEFAULT)
     tags = labels(slides, refrains)
     audio, video = media(folder)
     duration = probe_duration(audio)
@@ -548,7 +556,7 @@ def generate(folder, portrait=True, height=None, preview=None):
             f"Timings in '{folder}/slides.txt' must increase and fit in the audio ({duration:.0f}s): {times[1:-1]}"
         )
     if video:
-        outputs = make_video(folder, meta, slides, audio, video, duration, portrait, height, preview, theme, tags)
+        outputs = make_video(folder, meta, slides, audio, video, duration, theme, tags, portrait, height, preview)
     elif preview:
         sys.exit(f"--preview needs a video (mp4/mov/m4v) in '{folder}/'; without one it makes a slideshow")
     else:
@@ -558,7 +566,7 @@ def generate(folder, portrait=True, height=None, preview=None):
     wrote = "".join(f"\nWrote '{p}'" for p in outputs)
     if preview:
         return print(wrote)
-    text = youtube_text(meta, [body for _, body in slides if body])
+    text = youtube_text(meta, [body for _, body in slides if body], theme)
     (folder / "youtube.txt").write_text(text, encoding="utf-8")
     print(f"{wrote}\n\n--- YouTube title + description (saved to '{folder}/youtube.txt') ---\n{text}")
 

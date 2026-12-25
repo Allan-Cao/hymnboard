@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Make YouTube videos from organ recordings: slides, or a blurred, synced phone/camera video with lyrics"
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE", "licenses/fonts/*"]
+license-files = ["LICENSE", "themes/*/OFL.txt"]
 authors = [{ name = "Allan Cao", email = "allan@allancao.ca" }]
 requires-python = ">=3.12"
 dependencies = [
