@@ -82,6 +82,16 @@ def state(call, folder, **changes):
     return {"version": web.version(web.read(folder)), "header": {}, "words": WORDS} | changes
 
 
+def test_browser_assets_are_served_locally(call):
+    status, page = call("GET", "/")
+    assert status == 200
+    assets = re.findall(r'(?:src|href)="([^"]+)"', page.decode())
+    assert any(path.endswith(".js") for path in assets)
+    for path in assets:
+        assert path.startswith("/") and not path.startswith("//")
+        assert call("GET", path)[0] == 200
+
+
 # --- who may ask -------------------------------------------------------------------------------------------------
 
 
