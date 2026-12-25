@@ -323,15 +323,16 @@ def test_build_fails(call, folder):
 
 @BUILDS
 def test_build_stopped(call, folder):
-    """Stopping ends ffmpeg too, and takes away the incomplete video."""
+    """Stopping ends ffmpeg too, and leaves the last video alone."""
     sound(folder / "rec.wav", 1200)
     call("POST", f"/api/hymns/{NAME}/build", state(call, folder))
     video = folder / f"{NAME}.mkv"
-    while not video.exists():
+    video.write_text("the last one")
+    while not (folder / hymn.UNFINISHED).exists():
         assert call("GET", "/api/build")[1]["state"] == "running"
         time.sleep(0.02)
     assert call("DELETE", "/api/build") == (200, {})
     status = call("GET", "/api/build")[1]
     assert (status["state"], status["error"]) == ("failed", "The build was stopped")
-    assert not video.exists()
+    assert video.read_text() == "the last one" and hymn.videos(folder) == [video]
     assert subprocess.run(["pgrep", "-g", str(web.build.process.pid)], capture_output=True).stdout == b""

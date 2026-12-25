@@ -9,6 +9,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+from contextlib import contextmanager
 from functools import cache
 from pathlib import Path
 
@@ -41,6 +42,7 @@ VIDEO = {".mp4", ".mov", ".m4v"}  # not .mkv: that is what we write, and an .mkv
 PREVIEW = "preview"  # --preview output name; these don't count as built
 PREVIEWS = {f"{PREVIEW}.mkv", f"{PREVIEW} (portrait).mkv"}
 PREVIEW_LENGTH = 15.0  # s
+UNFINISHED = ".unfinished.mkv"  # what ffmpeg is writing; a killed run leaves it behind, the next one replaces it
 CROP_KEYS = {"landscape": "crop", "portrait": "crop_portrait"}
 MARKER = re.compile(r"^\[(.+?)\]([^\n]*)$", re.M)  # slides.txt: "[m:ss]" or "[m:ss] refrain", on its own line
 HEADER = re.compile(r"^(\w+):[ \t]*(.*?)[ \t]*$", re.M)  # "key: value" lines above the first marker
@@ -285,9 +287,20 @@ def failed(error):
     )
 
 
-def built(folder):
-    """Whether the folder already has its video (preview.mkv / preview (portrait).mkv don't count)."""
-    return any(p.name not in PREVIEWS for p in folder.glob("*.mkv"))
+def videos(folder):
+    """The folder's finished videos (preview.mkv / preview (portrait).mkv don't count)."""
+    return sorted(p for p in folder.glob("*.mkv") if p.name not in {*PREVIEWS, UNFINISHED})
+
+
+@contextmanager
+def finished(out):
+    """The path to render to, moved to out once that worked: a failed or stopped run leaves the last video alone."""
+    unfinished = out.with_name(UNFINISHED)
+    try:
+        yield unfinished
+        unfinished.replace(out)
+    finally:
+        unfinished.unlink(missing_ok=True)
 
 
 def media(folder):
@@ -454,25 +467,26 @@ def make_video(
         out = folder / (f"{name}.mkv" if orientation == "landscape" else f"{name} (portrait).mkv")
         section = f", {start:.1f}-{end:.1f}s" if preview else ""
         print(f"\nRendering '{out}' ({size[0]}x{size[1]}{section})", flush=True)
-        render(
-            video,
-            audio,
-            ass,
-            out,
-            offset,
-            drift,
-            duration,
-            blur=options["blur"],
-            dim=options["dim"],
-            start=start,
-            length=length,
-            orientation=orientation,
-            height=size[1],
-            crop=crop,
-            source_size=source,
-            color=color,
-            fonts=font_path(theme).parent,
-        )
+        with finished(out) as unfinished:
+            render(
+                video,
+                audio,
+                ass,
+                unfinished,
+                offset,
+                drift,
+                duration,
+                blur=options["blur"],
+                dim=options["dim"],
+                start=start,
+                length=length,
+                orientation=orientation,
+                height=size[1],
+                crop=crop,
+                source_size=source,
+                color=color,
+                fonts=font_path(theme).parent,
+            )
         outputs.append(out)
     return outputs
 
@@ -538,7 +552,8 @@ def slideshow(folder, meta, slides, audio, duration, theme, tags=None):
         images.append(made[look])
         spans.append((page.start, page.end))
     video = folder / f"{folder.name}.mkv"
-    subprocess.run(slideshow_command(images, spans, audio, duration, video), check=True)
+    with finished(video) as unfinished:
+        subprocess.run(slideshow_command(images, spans, audio, duration, unfinished), check=True)
     return video
 
 
@@ -622,7 +637,7 @@ def main():
         if not (folder / "slides.txt").is_file():
             sys.exit(f"No slides.txt in '{folder}/': not a hymn folder")
     else:
-        pending = sorted(p.parent for p in HYMNS.glob("*/slides.txt") if not built(p.parent))
+        pending = sorted(p.parent for p in HYMNS.glob("*/slides.txt") if not videos(p.parent))
         if not pending:
             sys.exit("No folders waiting for a video. Start one with: uv run hymn.py recording.wav [video.mp4]")
         for i, folder in enumerate(pending, 1):

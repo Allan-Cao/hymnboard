@@ -1,4 +1,5 @@
 import argparse
+import contextlib
 import os
 import re
 import shlex
@@ -136,14 +137,11 @@ def test_media_errors(tmp_path):
         hymn.media(tmp_path)
 
 
-def test_built_ignores_previews(tmp_path):
-    touch(tmp_path, "preview.mkv", "preview (portrait).mkv")
-    assert not hymn.built(tmp_path)
-    touch(tmp_path, "Hark (portrait).mkv")
-    assert hymn.built(tmp_path)
-    (tmp_path / "Hark (portrait).mkv").unlink()
-    touch(tmp_path, "preview-old.mkv")  # only the exact --preview names are previews
-    assert hymn.built(tmp_path)
+def test_videos_are_the_finished_ones(tmp_path):
+    touch(tmp_path, "preview.mkv", "preview (portrait).mkv", hymn.UNFINISHED)
+    assert hymn.videos(tmp_path) == []
+    touch(tmp_path, "Hark (portrait).mkv", "preview-old.mkv")  # only the exact --preview names are previews
+    assert [p.name for p in hymn.videos(tmp_path)] == ["Hark (portrait).mkv", "preview-old.mkv"]
 
 
 # --- CLI arguments -----------------------------------------------------------------------------------------------
@@ -415,7 +413,7 @@ def fake_ffmpeg(tmp_path, monkeypatch):
     monkeypatch.setattr(hymn, "probe_color", lambda p: {"color_transfer": "bt709", "pix_fmt": "yuv420p"})
     monkeypatch.setattr(sync, "find_sync", lambda v, a: SyncResult(0.31, 0.0, 0.62))
     renders = []
-    monkeypatch.setattr(hymn, "render", lambda *a, **kw: renders.append((a, kw)))
+    monkeypatch.setattr(hymn, "render", lambda *a, **kw: renders.append((a, kw)) or a[3].write_text("new"))
     return folder, renders
 
 
@@ -423,7 +421,7 @@ def test_build_both_orientations(fake_ffmpeg, capsys):
     folder, renders = fake_ffmpeg
     hymn.generate(folder)
     assert "offset +0.310s, drift +0.0 ppm, confidence 0.62" in capsys.readouterr().out
-    assert [a[3].name for a, _ in renders] == ["Hark.mkv", "Hark (portrait).mkv"]
+    assert sorted(p.name for p in folder.glob("*.mkv")) == ["Hark (portrait).mkv", "Hark.mkv"]
     (args, kw), (_, portrait) = renders
     assert args[4:] == (0.31, 0.0, 167.0)  # offset, drift, full audio duration
     assert kw["start"] == 0.0 and kw["length"] is None
@@ -469,11 +467,34 @@ def test_bad_crop_for_video(fake_ffmpeg):
 def test_preview(fake_ffmpeg):
     folder, renders = fake_ffmpeg
     hymn.generate(folder, preview=(60.0, 15.0))
-    assert [a[3].name for a, _ in renders] == ["preview.mkv", "preview (portrait).mkv"]
+    assert {p.name for p in folder.glob("*.mkv")} == hymn.PREVIEWS
     assert renders[0][1]["start"] == 60.0 and renders[0][1]["length"] == 15.0
     assert not (folder / "youtube.txt").exists()
     with pytest.raises(SystemExit, match="after the end of the recording"):
         hymn.generate(folder, preview=(170.0, 15.0))
+
+
+@pytest.mark.parametrize("names", [["Hark.mkv", "Hark (portrait).mkv"], ["preview.mkv", "preview (portrait).mkv"]])
+def test_a_failed_rebuild_keeps_the_last_videos(fake_ffmpeg, monkeypatch, names):
+    folder, _ = fake_ffmpeg
+    preview = (60.0, 15.0) if "preview.mkv" in names else None
+    outputs = [folder / name for name in names]
+    unfinished = folder / hymn.UNFINISHED
+    for path in [*outputs, unfinished]:  # the unfinished one is left over from a killed run
+        path.write_text("old")
+
+    fails = iter([True, False, True, False, False])  # landscape; then portrait; then neither
+
+    def render(video, audio, ass, out, *_, **__):
+        out.write_text("new")
+        if next(fails):
+            raise subprocess.CalledProcessError(1, ["ffmpeg", "-i", "clip.mp4"])
+
+    monkeypatch.setattr(hymn, "render", render)
+    for expected in [["old", "old"], ["new", "old"], ["new", "new"]]:
+        with contextlib.suppress(subprocess.CalledProcessError):
+            hymn.generate(folder, preview=preview)
+        assert [path.read_text() for path in outputs] == expected and not unfinished.exists()
 
 
 def test_preview_outside_video(fake_ffmpeg):
@@ -625,8 +646,10 @@ def test_crossfades_end_at_the_markers():
 
 
 @pytest.mark.ffmpeg(filters=("xfade", "tpad"), encoders=("libx264",))
-def test_slideshow_render(tmp_path, capsys):
-    """A real (short) slideshow: one image per distinct page, as long as the audio, audio copied."""
+def test_slideshow_render(tmp_path, monkeypatch):
+    """A real (short) slideshow: one image per distinct page, as long as the audio, audio copied. A failed rebuild
+    leaves it as it was."""
+    command = hymn.slideshow_command
     folder = tmp_path / "Hark"
     write_slides(folder, body="[0:01]\nOne\n\n[0:02] refrain\nGloria\n\n[0:03]\n\n[0:04]\nTwo\n")
     audio = folder / "rec.wav"
@@ -643,6 +666,12 @@ def test_slideshow_render(tmp_path, capsys):
     assert float(info["format"]["duration"]) == pytest.approx(5.5, abs=0.04)
     assert [s["codec_name"] for s in info["streams"]] == ["h264", "pcm_s24le"]
     assert sorted(p.name for p in (folder / "slides").iterdir()) == ["00.png", "01.png", "02.png"]  # intro reused
+
+    before = out.read_bytes()
+    monkeypatch.setattr(hymn, "slideshow_command", lambda *a: [*command(*a)[:-1], "-c:v", "nonsense", a[-1]])
+    with pytest.raises(subprocess.CalledProcessError):
+        hymn.generate(folder)
+    assert out.read_bytes() == before and hymn.videos(folder) == [out]
 
 
 def test_video_uses_theme_and_refrain_markers(fake_ffmpeg):

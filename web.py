@@ -42,7 +42,6 @@ import subprocess
 import sys
 import tempfile
 import threading
-import time
 import webbrowser
 from pathlib import Path
 from socketserver import ThreadingMixIn
@@ -181,7 +180,7 @@ def modified(path):
 
 def videos(folder):
     """{built, files}: when the newest video was written, and the videos' paths."""
-    files = sorted(p for p in folder.glob("*.mkv") if p.name not in hymn.PREVIEWS)
+    files = hymn.videos(folder)
     return {"built": max(map(modified, files), default=None), "files": [str(p) for p in files]}
 
 
@@ -343,7 +342,7 @@ class Build:
     """hymn.py building a folder, in its own process group: ffmpeg must end with it."""
 
     def __init__(self, folder):
-        self.folder, self.progress, self.error, self.started = folder, 0.0, None, time.time()
+        self.folder, self.progress, self.error = folder, 0.0, None
         audio, clip = hymn.media(folder)
         self.length, self.videos = hymn.probe_duration(audio), 2 if clip else 1
         self.process = subprocess.Popen(
@@ -368,9 +367,6 @@ class Build:
                 part = min(hymn.seconds(found[1]) / self.length, 1)
                 self.progress = (max(rendered - 1, 0) + part) / self.videos
         if code := self.process.wait():
-            for name in (f"{self.folder.name}.mkv", f"{self.folder.name} (portrait).mkv"):
-                if modified(self.folder / name) >= self.started:
-                    (self.folder / name).unlink()  # incomplete, and it would count as built
             self.error = line.strip() if code > 0 else "The build was stopped"
 
     def status(self):
